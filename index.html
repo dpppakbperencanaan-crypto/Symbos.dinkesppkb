@@ -806,19 +806,20 @@
 
     /* ---------- Data undangan ---------- */
     async function hData() {
-      const f = { q: '', desa: '', status: '', kecamatan: '', halaman: 1 };
+      const f = { q: '', status: '', kecamatan: '', kategori: '', halaman: 1 };
       let baris = [], minta = 0;
       $('#isi').innerHTML = `<div class="card"><form class="grid" id="fData">
     <input name="q" placeholder="Nama / NIK / kode"><select name="kecamatan"><option value="">Semua kecamatan</option></select>
+    <select name="kategori"><option value="">Semua kategori</option></select>
     <select name="status"><option value="">Semua status</option><option value="hadir">Sudah hadir</option><option value="belum">Belum hadir</option><option value="terima">Sudah terima</option></select>
     <button class="btn">Cari</button></form></div><div class="card" id="hData">Memuat...</div>`;
       const form = $('#fData'), hasil = $('#hData');
       async function muat() {
         const no = ++minta;
-        const d = await api('daftar', f);
+        const d = await api('daftarFilter', f);
         if (no !== minta || !hasil.isConnected) return;
         baris = d.baris; f.halaman = d.halaman;
-        for (const [n, isi] of [['kecamatan', d.kecamatan]]) {
+        for (const [n, isi] of [['kecamatan', d.kecamatan], ['kategori', d.kategori]]) {
           form[n].innerHTML = form[n].options[0].outerHTML + isi.map(x => `<option>${esc(x)}</option>`).join('');
           form[n].value = f[n];
         }
@@ -832,7 +833,8 @@
         $('#bLanjut').onclick = e => { f.halaman++; sibuk(e.target, muat) };
         $('#bCetak').onclick = () => cetak(baris);
       }
-      form.onsubmit = e => { e.preventDefault(); Object.assign(f, { q: form.q.value, status: form.status.value, kecamatan: form.kecamatan.value, halaman: 1 }); sibuk(e.submitter, muat) };
+      form.onsubmit = e => { e.preventDefault(); Object.assign(f, { q: form.q.value, status: form.status.value, kecamatan: form.kecamatan.value, kategori: form.kategori.value, halaman: 1 }); sibuk(e.submitter, muat) };
+      form.kecamatan.onchange = () => { form.kategori.value = '' };
       await muat();
     }
     function cetak(baris) {

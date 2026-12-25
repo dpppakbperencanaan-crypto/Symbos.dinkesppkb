@@ -131,3 +131,36 @@ function apiManfaatStats(req, user) {
   });
   return { berhak: berhak, terima: terima, sisa: berhak - terima };
 }
+
+/** Daftar Data Undangan dengan filter kecamatan, kategori, status, dan kata kunci. */
+function apiDaftarFilter(req, user) {
+  const rapi = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); };
+  const kunci = function (v) { return rapi(v).toLowerCase(); };
+  const unik = function (daftar) {
+    const ada = {};
+    daftar.forEach(function (v) { if (rapi(v) && !ada[kunci(v)]) ada[kunci(v)] = rapi(v); });
+    return Object.keys(ada).sort().map(function (k) { return ada[k]; });
+  };
+
+  const milik = semuaUndangan_().filter(function (o) { return (o.nik || o.nama) && dalamWilayah_(o, user, ''); });
+  const diKecamatan = milik.filter(function (o) { return !req.kecamatan || kunci(o.kecamatan) === kunci(req.kecamatan); });
+  const q = kunci(req.q);
+  const cocok = diKecamatan.filter(function (o) {
+    if (req.kategori && kunci(o.kategori) !== kunci(req.kategori)) return false;
+    if (req.status === 'hadir' && !o.checkinAt) return false;
+    if (req.status === 'belum' && o.checkinAt) return false;
+    if (req.status === 'terima' && !o.bantuanAt) return false;
+    return !q || kunci(o.nama + ' ' + o.nik + ' ' + o.kode).indexOf(q) >= 0;
+  });
+
+  const jumlahHalaman = Math.max(1, Math.ceil(cocok.length / 50));
+  const halaman = Math.min(Math.max(1, Number(req.halaman) || 1), jumlahHalaman);
+  return {
+    baris: cocok.slice((halaman - 1) * 50, halaman * 50),
+    total: cocok.length,
+    halaman: halaman,
+    jumlahHalaman: jumlahHalaman,
+    kecamatan: unik(milik.map(function (o) { return o.kecamatan; })),
+    kategori: unik(diKecamatan.map(function (o) { return o.kategori; }))
+  };
+}

@@ -137,7 +137,8 @@ function route_(req) {
     stats: apiStats, daftar: apiDaftar, lookup: apiLookup, checkin: apiCheckin,
     bantuan: apiBantuan, kandidat: apiKandidat, foto: apiFoto, tamuKhusus: apiTamuKhusus,
     impor: apiImpor, ekspor: apiEkspor,
-    manfaatCek: apiManfaatCek, manfaatSimpan: apiManfaatSimpan, manfaatStats: apiManfaatStats
+    manfaatCek: apiManfaatCek, manfaatSimpan: apiManfaatSimpan, manfaatStats: apiManfaatStats,
+    daftarFilter: apiDaftarFilter
   };
   if (publik.hasOwnProperty(req.action)) return publik[req.action](req);
   if (privat.hasOwnProperty(req.action)) return privat[req.action](req, userDariToken_(req.token));
