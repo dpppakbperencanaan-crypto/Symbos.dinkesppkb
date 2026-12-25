@@ -21,12 +21,11 @@ function samaKec_(a, b) {
   return String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
 }
 
-/** Admin, atau petugas dengan kecamatan SEMUA. */
+/** Petugas hanya melihat kecamatannya; admin boleh semua atau memilih. */
 function semuaWilayah_(user) {
-  return user.role === 'admin' || samaKec_(user.kecamatan, 'SEMUA');
+  return user.role === 'admin' || /^(semua|seluruh)\b/i.test(String(user.kecamatan).trim());
 }
 
-/** Petugas hanya melihat kecamatannya, kecuali berisi SEMUA. */
 function dalamWilayah_(o, user, pilihan) {
   if (!semuaWilayah_(user)) return samaKec_(o.kecamatan, user.kecamatan);
   return !pilihan || samaKec_(o.kecamatan, pilihan);
@@ -244,4 +243,68 @@ function apiTamuKhusus(req, user) {
     log_(user.email, 'tamu_khusus', kode, '');
     return ringkas_(obj_(nilai, baris));
   });
+}
+
+/* ---------- Admin: data basis sasaran ---------- */
+
+function wajibAdmin_(user) {
+  if (user.role !== 'admin') throw galat_('Hanya admin yang boleh mengelola data sasaran.');
+}
+
+/** Tambah sasaran (maks. 500 per panggilan). NIK ganda dilewati, jadi aman diulang. */
+function apiImpor(req, user) {
+  wajibAdmin_(user);
+  const masukan = req.baris;
+  if (!Array.isArray(masukan) || !masukan.length || masukan.length > 500) {
+    throw galat_('Kirim 1 sampai 500 baris data.');
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) throw galat_('Server sibuk. Coba impor lagi.');
+  try {
+    const sh = sheet_(SHEET.UND);
+    const nikAda = {}, kodeAda = {};
+    semuaUndangan_().forEach(function (o) { nikAda[o.nik.trim()] = true; kodeAda[o.kode] = true; });
+    const baru = [], dilewati = [];
+    masukan.forEach(function (m, i) {
+      m = m || {};
+      const nik = String(m.nik || '').trim();
+      const nama = aman_(m.nama), desa = aman_(m.desa);
+      const kec = aman_(m.kecamatan).toUpperCase();
+      const alasan = !/^\d{16}$/.test(nik) ? 'NIK harus 16 digit angka'
+        : !nama || !desa || !kec ? 'nama, desa, atau kecamatan kosong'
+        : nikAda[nik] ? 'NIK sudah terdaftar' : '';
+      if (alasan) { dilewati.push({ urutan: i, nik: nik, alasan: alasan }); return; }
+      let kode;
+      do { kode = kodeAcak_(); } while (kodeAda[kode]);
+      nikAda[nik] = kodeAda[kode] = true;
+      const baris = [kode, nik, nama, desa, kec, aman_(m.kategori) || 'Umum', ''];
+      while (baris.length < COL_UND.length) baris.push('');
+      baru.push(baris);
+    });
+    if (baru.length) {
+      const awal = sh.getLastRow() + 1;
+      const kurang = awal + baru.length - 1 - sh.getMaxRows();
+      if (kurang > 0) sh.insertRowsAfter(sh.getMaxRows(), kurang);
+      sh.getRange(awal, 1, baru.length, 2).setNumberFormat('@');
+      sh.getRange(awal, 1, baru.length, COL_UND.length).setValues(baru);
+      SpreadsheetApp.flush();
+      log_(user.email, 'impor', '', baru.length + ' sasaran');
+      const cache = CacheService.getScriptCache();
+      cache.remove('stats:*');
+      baru.forEach(function (r) { cache.remove('stats:' + r[4]); });
+    }
+    return {
+      masuk: baru.map(function (r) { return { kode: r[0], nik: r[1], nama: r[2], desa: r[3], kecamatan: r[4] }; }),
+      dilewati: dilewati
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiEkspor(req, user) {
+  wajibAdmin_(user);
+  return semuaUndangan_().filter(function (o) {
+    return (o.nik || o.nama) && dalamWilayah_(o, user, req.kecamatan);
+  }).map(function (o) { return [o.kode, o.nik, o.nama, o.desa, o.kecamatan, o.kategori]; });
 }
