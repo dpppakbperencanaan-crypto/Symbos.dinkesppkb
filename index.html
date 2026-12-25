@@ -469,24 +469,84 @@
       }
     }
 
+    @page {
+      size: A4 portrait;
+      margin: 8mm
+    }
+
     @media print {
+      body {
+        background: #fff;
+        color: #000
+      }
+
       body>* {
         display: none !important
       }
 
       #cetak {
-        display: grid !important;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px
+        display: block !important
       }
 
       .kartu {
-        border: 1px solid #000;
-        padding: 12px;
-        display: flex;
-        gap: 12px;
+        height: 136mm;
+        border: 1.5px solid #000;
+        padding: 9mm;
         break-inside: avoid;
-        font-size: 12px
+        overflow: hidden
+      }
+
+      .kartu:nth-child(odd) {
+        margin-bottom: 6mm
+      }
+
+      .kartu:nth-child(even) {
+        break-after: page
+      }
+
+      .kartu h2 {
+        color: #000;
+        font-size: 18pt;
+        text-align: center;
+        border-bottom: 1.5px solid #000;
+        padding-bottom: 3mm;
+        margin-bottom: 6mm
+      }
+
+      .kartu .badan {
+        display: flex;
+        gap: 8mm;
+        align-items: flex-start
+      }
+
+      .kartu .q img,
+      .kartu .q canvas {
+        width: 58mm;
+        height: 58mm
+      }
+
+      .kartu .kode {
+        text-align: center;
+        font: 700 13pt monospace;
+        margin-top: 3mm
+      }
+
+      .kartu table {
+        flex: 1;
+        font-size: 13pt
+      }
+
+      .kartu th,
+      .kartu td {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        vertical-align: top;
+        border-bottom: 1px solid #999;
+        padding: 2.5mm 1.5mm
+      }
+
+      .kartu th {
+        width: 34mm
       }
     }
   </style>
@@ -693,7 +753,8 @@
 
     /* ---------- Kerangka petugas ---------- */
     const MENU = [['Dashboard Utama', [['dashboard', 'fa-chart-line', 'Dashboard'], ['data', 'fa-list', 'Data Undangan']]],
-    ['Pelayanan', [['cari', 'fa-magnifying-glass', 'Cari Undangan'], ['checkin', 'fa-id-badge', 'Check-in Kehadiran'], ['bantuan', 'fa-gift', 'Distribusi Bantuan']]]];
+    ['Pelayanan', [['cari', 'fa-magnifying-glass', 'Cari Undangan'], ['checkin', 'fa-id-badge', 'Check-in Kehadiran'], ['bantuan', 'fa-gift', 'Distribusi Bantuan'],
+    ['kacamata', 'fa-glasses', 'Distribusi Kacamata'], ['tas', 'fa-bag-shopping', 'Distribusi Tas']]]];
     function kerangka(hal) {
       const u = sesi.user;
       const menu = u.role === 'admin' ? [...MENU, ['Administrasi', [['sasaran', 'fa-database', 'Data Sasaran']]]] : MENU;
@@ -763,9 +824,11 @@
       const c = $('#cetak'); c.innerHTML = '';
       baris.filter(r => r.kode).forEach(r => {
         const k = document.createElement('div'); k.className = 'kartu';
-        k.innerHTML = `<div class="q"></div><div><b>UNDANGAN ${esc(info.nama_aplikasi || '')}</b><br>${esc(r.nama)}<br>${esc(r.desa)}, ${esc(r.kecamatan)}<br>${esc(r.kode)}</div>`;
+        const data = [['Nama', r.nama], ['NIK', r.nik], ['Desa', r.desa], ['Kecamatan', r.kecamatan], ['Kategori', r.kategori]];
+        k.innerHTML = `<h2>UNDANGAN ${esc(info.nama_aplikasi || '')}</h2><div class="badan"><div><div class="q"></div><div class="kode">${esc(r.kode)}</div></div>
+        <table>${data.map(([j, v]) => `<tr><th>${j}</th><td>${esc(v || '-')}</td></tr>`).join('')}</table></div>`;
         c.append(k);
-        new QRCode(k.querySelector('.q'), { text: r.kode, width: 110, height: 110 });
+        new QRCode(k.querySelector('.q'), { text: r.kode, width: 440, height: 440 });
       });
       setTimeout(() => print(), 300);
     }
@@ -867,8 +930,46 @@
       cariLalu($('#kotak'), $('#hasil'), '');
     }
 
+    /* ---------- Distribusi kacamata & tas ---------- */
+    function hManfaat(jenis, nama) {
+      $('#isi').innerHTML = `<h2>Distribusi ${nama}</h2><p class="muted">Verifikasi penerima manfaat, cocokkan wajah, ambil foto serah terima, lalu konfirmasi.</p>
+      <p><span class="badge" id="mStat">Memuat jumlah...</span></p><div class="card" id="kotak"></div><div id="hasil"></div>`;
+      const hasil = $('#hasil'), label = $('#mStat');
+      let giliran = 0;
+      const hitung = async () => {
+        const s = await api('manfaatStats', { jenis });
+        label.textContent = `Penerima ${s.berhak} · Sudah diserahkan ${s.terima} · Sisa ${s.sisa}`;
+      };
+      const status = d => `<p><span class="badge ${d.diterimaAt ? 'ok' : ''}">${d.diterimaAt ? nama + ' diterima ' + esc(jam(d.diterimaAt)) : 'Belum menerima ' + nama}</span></p>`;
+      async function tampil(d, no) {
+        hasil.innerHTML = `<div class="card">${dataWarga(d)}${status(d)}<img class="pratinjau" hidden alt="Foto saat check-in"><div class="aksi"></div></div>`;
+        const aksi = hasil.querySelector('.aksi'), img = hasil.querySelector('img');
+        hasil.scrollIntoView({ behavior: 'smooth' });
+        if (!d.berhak) { aksi.innerHTML = `<b>Bukan penerima ${nama}. Jangan diserahkan.</b>`; return }
+        if (d.diterimaAt) { aksi.innerHTML = `<b>${nama} sudah diterima. Jangan diserahkan lagi.</b>`; return }
+        if (!d.checkinAt) { aksi.innerHTML = '<b>Belum check-in.</b> <a class="btn" href="#checkin">Ke Check-in</a>'; return }
+        api('foto', { kode: d.kode }).then(src => { if (src) { img.src = src; img.hidden = false } }).catch(() => { });
+        await formBukti(aksi, false, 'Konfirmasi Penyerahan ' + nama, async bukti => {
+          const baru = await api('manfaatSimpan', { jenis, kode: d.kode, ...bukti });
+          toast(nama + ' tercatat diserahkan.');
+          if (no === giliran && hasil.isConnected) { matikanKamera(); hasil.innerHTML = `<div class="card">${dataWarga(baru)}${status(baru)}</div>` }
+          if (label.isConnected) hitung().catch(() => { });
+        });
+      }
+      kotakCari($('#kotak'), (q, btn) => sibuk(btn, async () => {
+        const no = ++giliran;
+        hasil.innerHTML = '<p>Memeriksa...</p>';
+        try {
+          const d = await api('manfaatCek', { jenis, q });
+          if (no === giliran && hasil.isConnected) await tampil(d, no);
+        } catch (e) { if (no === giliran) hasil.innerHTML = ''; throw e }
+      }));
+      return hitung();
+    }
+
     /* ---------- Admin: data basis sasaran ---------- */
     const KOLOM = ['nik', 'nama', 'desa', 'kecamatan', 'kategori'];
+    const KOLOM_IMPOR = [...KOLOM, 'kacamata', 'tas'];
 
     /** Baca tempelan Excel (tab) atau CSV (koma / titik koma, boleh berkutip). */
     function bacaTabel(teks) {
@@ -892,7 +993,7 @@
       const isi = rows.filter(r => r.some(x => x.trim()));
       if (isi[0]?.[0].trim().toLowerCase() === 'nik') isi.shift();
       return isi.map(r => {
-        const o = Object.fromEntries(KOLOM.map((k, j) => [k, (r[j] || '').trim()]));
+        const o = Object.fromEntries(KOLOM_IMPOR.map((k, j) => [k, (r[j] || '').trim()]));
         o.nik = o.nik.replace(/^=?"?'?|"$/g, '').replace(/\s/g, '');
         return o;
       });
@@ -913,13 +1014,14 @@
     function hSasaran() {
       $('#isi').innerHTML = `<h2>Data Basis Sasaran</h2><p class="muted">Tambahkan penerima bantuan. Kode undangan dan QR dibuat otomatis, NIK ganda dilewati.</p>
         <div class="card"><h3>Impor banyak data</h3>
-          <p>Salin dari Excel lalu tempel, atau pilih file CSV. Urutan kolom: <b>nik, nama, desa, kecamatan, kategori</b>. Kolom NIK di Excel harus berformat <b>Text</b>.</p>
+          <p>Salin dari Excel lalu tempel, atau pilih file CSV. Urutan kolom: <b>nik, nama, desa, kecamatan, kategori, kacamata, tas</b>. Isi <b>YA</b> pada kacamata/tas untuk penerimanya. Kolom NIK di Excel harus berformat <b>Text</b>.</p>
           <div class="row"><button class="btn garis" id="bTemplat">Unduh templat</button><input type="file" id="fCsv" accept=".csv,.txt" style="width:auto"></div>
-          <textarea id="tData" rows="8" style="width:100%;margin:12px 0;padding:10px;font:13px monospace" placeholder="3509000000000001&#9;Nama Warga&#9;Arjasa&#9;ARJASA&#9;Balita Stunting"></textarea>
+          <textarea id="tData" rows="8" style="width:100%;margin:12px 0;padding:10px;font:13px monospace" placeholder="3509000000000001&#9;Nama Warga&#9;Lampeji&#9;Mumbulsari&#9;Bantuan Penerima manfaat Kacamata"></textarea>
           <button class="btn" id="bImpor">Generate Data Sasaran</button></div>
         <div class="card"><h3>Tambah satu data</h3><form id="fSatu" class="grid">
           <input name="nik" placeholder="NIK 16 digit" pattern="\\d{16}" inputmode="numeric" required><input name="nama" placeholder="Nama" required>
           <input name="desa" placeholder="Desa" required><input name="kecamatan" placeholder="Kecamatan" required><input name="kategori" placeholder="Kategori">
+          <label><input type="checkbox" name="kacamata" value="YA" style="width:auto"> Penerima kacamata</label><label><input type="checkbox" name="tas" value="YA" style="width:auto"> Penerima tas</label>
           <button class="btn">Tambah</button></form></div>
         <div id="hImpor"></div>
         <div class="card"><h3>Unduh data sasaran</h3><div class="row"><input id="eKec" placeholder="Kecamatan (kosong = semua)" style="width:auto">
@@ -952,7 +1054,7 @@
         return !gagal && masuk.length > 0;
       }
 
-      $('#bTemplat').onclick = () => unduhCsv('templat-sasaran.csv', [KOLOM]);
+      $('#bTemplat').onclick = () => unduhCsv('templat-sasaran.csv', [KOLOM_IMPOR]);
       $('#fCsv').onchange = async e => { if (e.target.files[0]) $('#tData').value = await e.target.files[0].text() };
       $('#bImpor').onclick = e => sibuk(e.target, async () => {
         const data = bacaTabel($('#tData').value);
@@ -974,7 +1076,8 @@
       matikanKamera();
       const hal = location.hash.slice(1);
       if (hal === 'login' && !sesi) return halamanLogin();
-      const halaman = { dashboard: hDashboard, data: hData, cari: hCari, checkin: hCheckin, bantuan: hBantuan };
+      const halaman = { dashboard: hDashboard, data: hData, cari: hCari, checkin: hCheckin, bantuan: hBantuan,
+        kacamata: () => hManfaat('kacamata', 'Kacamata'), tas: () => hManfaat('tas', 'Tas') };
       if (sesi?.user.role === 'admin') halaman.sasaran = hSasaran;
       if (!sesi || hal === 'publik') return halamanPublik();
       const h = halaman[hal] ? hal : 'dashboard';
@@ -989,7 +1092,7 @@
         return;
       }
       render();
-      try { info = await api('info'); document.title = info.nama_aplikasi || document.title; if (!location.hash.match(/checkin|bantuan/)) render() } catch (e) { toast(e.message, true) }
+      try { info = await api('info'); document.title = info.nama_aplikasi || document.title; if (!location.hash.match(/checkin|bantuan|kacamata|tas$/)) render() } catch (e) { toast(e.message, true) }
       if (sesi && !$('#izin')) modalIzin();
     })();
   </script>

@@ -18,6 +18,7 @@ function onOpen() {
     .addItem('1. Setup awal', 'setup')
     .addItem('2. Proses pengguna / reset password', 'prosesPengguna')
     .addItem('3. Buat kode undangan yang kosong', 'buatKodeKosong')
+    .addItem('4. Tambah kolom kacamata & tas', 'setupManfaat')
     .addToUi();
 }
 
@@ -135,7 +136,8 @@ function route_(req) {
   const privat = {
     stats: apiStats, daftar: apiDaftar, lookup: apiLookup, checkin: apiCheckin,
     bantuan: apiBantuan, kandidat: apiKandidat, foto: apiFoto, tamuKhusus: apiTamuKhusus,
-    impor: apiImpor, ekspor: apiEkspor
+    impor: apiImpor, ekspor: apiEkspor,
+    manfaatCek: apiManfaatCek, manfaatSimpan: apiManfaatSimpan, manfaatStats: apiManfaatStats
   };
   if (publik.hasOwnProperty(req.action)) return publik[req.action](req);
   if (privat.hasOwnProperty(req.action)) return privat[req.action](req, userDariToken_(req.token));
