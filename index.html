@@ -696,11 +696,12 @@
     ['Pelayanan', [['cari', 'fa-magnifying-glass', 'Cari Undangan'], ['checkin', 'fa-id-badge', 'Check-in Kehadiran'], ['bantuan', 'fa-gift', 'Distribusi Bantuan']]]];
     function kerangka(hal) {
       const u = sesi.user;
-      $('#root').innerHTML = `<div id="app"><aside>${merek()}<nav style="flex:1">${MENU.map(([j, m]) => `<h4>${j}</h4>` +
+      const menu = u.role === 'admin' ? [...MENU, ['Administrasi', [['sasaran', 'fa-database', 'Data Sasaran']]]] : MENU;
+      $('#root').innerHTML = `<div id="app"><aside>${merek()}<nav style="flex:1">${menu.map(([j, m]) => `<h4>${j}</h4>` +
         m.map(([id, ik, n]) => `<a href="#${id}" class="${id === hal ? 'aktif' : ''}"><i class="fa ${ik}"></i>${n}</a>`).join('')).join('')}
     <h4>Publik</h4><a href="#publik"><i class="fa fa-globe"></i>Halaman Publik</a></nav>
     <button class="btn garis" id="bKeluar"><i class="fa fa-right-from-bracket"></i> Keluar / Logout</button></aside>
-    <main><header><button id="menuBtn" aria-label="Menu"><i class="fa fa-bars"></i></button><h3 style="flex:1">${esc(MENU.flatMap(m => m[1]).find(m => m[0] === hal)[2])}</h3>
+    <main><header><button id="menuBtn" aria-label="Menu"><i class="fa fa-bars"></i></button><h3 style="flex:1">${esc(menu.flatMap(m => m[1]).find(m => m[0] === hal)[2])}</h3>
       <button id="bSync" aria-label="Sinkronkan"><i class="fa fa-rotate"></i></button><button id="bFull" aria-label="Layar penuh"><i class="fa fa-expand"></i></button>
       <div><b>${esc(u.nama)}</b><div class="muted" style="font-size:12px">${esc(u.email)}</div></div></header><div id="isi"></div></main></div>`;
       $('#bKeluar').onclick = keluar;
@@ -866,12 +867,115 @@
       cariLalu($('#kotak'), $('#hasil'), '');
     }
 
+    /* ---------- Admin: data basis sasaran ---------- */
+    const KOLOM = ['nik', 'nama', 'desa', 'kecamatan', 'kategori'];
+
+    /** Baca tempelan Excel (tab) atau CSV (koma / titik koma, boleh berkutip). */
+    function bacaTabel(teks) {
+      teks = teks.replace(/^\uFEFF/, '');
+      const awal = teks.split(/\r?\n/)[0];
+      const pemisah = awal.includes('\t') ? '\t' : awal.includes(';') ? ';' : ',';
+      const rows = [];
+      let row = [], sel = '', kutip = false;
+      for (let i = 0; i < teks.length; i++) {
+        const c = teks[i];
+        if (kutip) {
+          if (c !== '"') sel += c;
+          else if (teks[i + 1] === '"') { sel += '"'; i++ }
+          else kutip = false;
+        } else if (c === '"' && sel === '') kutip = true;
+        else if (c === pemisah) { row.push(sel); sel = '' }
+        else if (c === '\n') { row.push(sel); rows.push(row); row = []; sel = '' }
+        else if (c !== '\r') sel += c;
+      }
+      row.push(sel); rows.push(row);
+      const isi = rows.filter(r => r.some(x => x.trim()));
+      if (isi[0]?.[0].trim().toLowerCase() === 'nik') isi.shift();
+      return isi.map(r => {
+        const o = Object.fromEntries(KOLOM.map((k, j) => [k, (r[j] || '').trim()]));
+        o.nik = o.nik.replace(/^=?"?'?|"$/g, '').replace(/\s/g, '');
+        return o;
+      });
+    }
+    function unduhCsv(nama, rows) {
+      const sel = (v, j, i) => {
+        v = String(v ?? '');
+        if (i && /^\d{16}$/.test(v)) return '="' + v + '"'; // agar Excel tidak membulatkan NIK
+        if (/^[=+\-@]/.test(v)) v = "'" + v;
+        return '"' + v.replace(/"/g, '""') + '"';
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + rows.map((r, i) => r.map((v, j) => sel(v, j, i)).join(';')).join('\r\n')], { type: 'text/csv' }));
+      a.download = nama;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function hSasaran() {
+      $('#isi').innerHTML = `<h2>Data Basis Sasaran</h2><p class="muted">Tambahkan penerima bantuan. Kode undangan dan QR dibuat otomatis, NIK ganda dilewati.</p>
+        <div class="card"><h3>Impor banyak data</h3>
+          <p>Salin dari Excel lalu tempel, atau pilih file CSV. Urutan kolom: <b>nik, nama, desa, kecamatan, kategori</b>. Kolom NIK di Excel harus berformat <b>Text</b>.</p>
+          <div class="row"><button class="btn garis" id="bTemplat">Unduh templat</button><input type="file" id="fCsv" accept=".csv,.txt" style="width:auto"></div>
+          <textarea id="tData" rows="8" style="width:100%;margin:12px 0;padding:10px;font:13px monospace" placeholder="3509000000000001&#9;Nama Warga&#9;Arjasa&#9;ARJASA&#9;Balita Stunting"></textarea>
+          <button class="btn" id="bImpor">Generate Data Sasaran</button></div>
+        <div class="card"><h3>Tambah satu data</h3><form id="fSatu" class="grid">
+          <input name="nik" placeholder="NIK 16 digit" pattern="\\d{16}" inputmode="numeric" required><input name="nama" placeholder="Nama" required>
+          <input name="desa" placeholder="Desa" required><input name="kecamatan" placeholder="Kecamatan" required><input name="kategori" placeholder="Kategori">
+          <button class="btn">Tambah</button></form></div>
+        <div id="hImpor"></div>
+        <div class="card"><h3>Unduh data sasaran</h3><div class="row"><input id="eKec" placeholder="Kecamatan (kosong = semua)" style="width:auto">
+          <button class="btn garis" id="bEkspor">Unduh CSV beserta kode</button></div></div>`;
+      const hasil = $('#hImpor');
+
+      async function impor(data) {
+        const masuk = [], lewat = [];
+        let gagal = '';
+        for (let i = 0; i < data.length; i += 500) {
+          if (!hasil.isConnected) return false; // pindah halaman: hentikan impor
+          hasil.innerHTML = `<div class="card">Menyimpan ${i} dari ${data.length} data... Jangan tutup halaman.</div>`;
+          try {
+            const d = await api('impor', { baris: data.slice(i, i + 500) });
+            masuk.push(...d.masuk);
+            lewat.push(...d.dilewati.map(x => ({ ...x, urutan: x.urutan + i })));
+          } catch (e) { gagal = e.message; break }
+        }
+        hasil.innerHTML = `<div class="card">${gagal ? `<p><b>Impor terhenti:</b> ${esc(gagal)} Tekan tombol sekali lagi; data yang sudah masuk tidak akan ganda.</p>` : ''}
+          <h3>${masuk.length} data ditambahkan, ${lewat.length} dilewati</h3>
+          ${lewat.length ? `<div class="tabel" style="max-height:260px"><table><tr><th>Baris data ke</th><th>NIK</th><th>Alasan</th></tr>${lewat.slice(0, 200).map(x => `<tr><td>${x.urutan + 1}</td><td>${esc(x.nik)}</td><td>${esc(x.alasan)}</td></tr>`).join('')}</table></div>` : ''}
+          <div class="row" id="aksi" style="margin-top:12px"></div></div>`;
+        if (masuk.length) {
+          const tombol = (teks, fn) => { const b = document.createElement('button'); b.className = 'btn garis'; b.textContent = teks; b.onclick = fn; $('#aksi').append(b) };
+          tombol('Unduh hasil (CSV)', () => unduhCsv('sasaran-baru.csv', [['kode', ...KOLOM.slice(0, 4)], ...masuk.map(r => [r.kode, r.nik, r.nama, r.desa, r.kecamatan])]));
+          for (let i = 0; i < Math.min(masuk.length, 1000); i += 100) {
+            tombol(`Cetak kartu QR ${i + 1}-${Math.min(i + 100, masuk.length)}`, () => cetak(masuk.slice(i, i + 100)));
+          }
+        }
+        return !gagal && masuk.length > 0;
+      }
+
+      $('#bTemplat').onclick = () => unduhCsv('templat-sasaran.csv', [KOLOM]);
+      $('#fCsv').onchange = async e => { if (e.target.files[0]) $('#tData').value = await e.target.files[0].text() };
+      $('#bImpor').onclick = e => sibuk(e.target, async () => {
+        const data = bacaTabel($('#tData').value);
+        if (!data.length) throw new Error('Belum ada data untuk diimpor.');
+        if (confirm(`Simpan ${data.length} baris data sasaran?`)) await impor(data);
+      });
+      $('#fSatu').onsubmit = e => {
+        e.preventDefault(); const f = e.target;
+        sibuk(e.submitter, async () => { if (await impor([Object.fromEntries(new FormData(f))])) f.reset() });
+      };
+      $('#bEkspor').onclick = e => sibuk(e.target, async () => {
+        const rows = await api('ekspor', { kecamatan: $('#eKec').value.trim() });
+        unduhCsv('data-sasaran.csv', [['kode', ...KOLOM], ...rows]);
+      });
+    }
+
     /* ---------- Router ---------- */
     function render(segarkan) {
       matikanKamera();
       const hal = location.hash.slice(1);
       if (hal === 'login' && !sesi) return halamanLogin();
       const halaman = { dashboard: hDashboard, data: hData, cari: hCari, checkin: hCheckin, bantuan: hBantuan };
+      if (sesi?.user.role === 'admin') halaman.sasaran = hSasaran;
       if (!sesi || hal === 'publik') return halamanPublik();
       const h = halaman[hal] ? hal : 'dashboard';
       kerangka(h);
