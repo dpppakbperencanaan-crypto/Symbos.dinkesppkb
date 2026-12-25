@@ -21,9 +21,14 @@ function samaKec_(a, b) {
   return String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
 }
 
-/** Petugas hanya melihat kecamatannya; admin boleh semua atau memilih. */
+/** Admin, atau petugas dengan kecamatan SEMUA. */
+function semuaWilayah_(user) {
+  return user.role === 'admin' || samaKec_(user.kecamatan, 'SEMUA');
+}
+
+/** Petugas hanya melihat kecamatannya, kecuali berisi SEMUA. */
 function dalamWilayah_(o, user, pilihan) {
-  if (user.role !== 'admin') return samaKec_(o.kecamatan, user.kecamatan);
+  if (!semuaWilayah_(user)) return samaKec_(o.kecamatan, user.kecamatan);
   return !pilihan || samaKec_(o.kecamatan, pilihan);
 }
 
@@ -223,7 +228,7 @@ function apiTamuKhusus(req, user) {
   const bukti = cekBukti_(req);
   const nik = String(req.nik || '').trim();
   const nama = aman_(req.nama), desa = aman_(req.desa);
-  const kec = user.role === 'admin' ? aman_(req.kecamatan) : user.kecamatan;
+  const kec = semuaWilayah_(user) ? aman_(req.kecamatan) : user.kecamatan;
   if (!/^\d{16}$/.test(nik) || !nama || !desa || !kec) throw galat_('Lengkapi NIK 16 digit, nama, desa, kecamatan.');
   const kode = kodeAcak_();
   return denganFoto_(bukti, 'hadir_' + kode, function (fotoId) {

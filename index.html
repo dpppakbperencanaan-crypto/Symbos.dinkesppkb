@@ -712,7 +712,7 @@
 
     /* ---------- Dashboard ---------- */
     async function hDashboard(segarkan) {
-      const u = sesi.user, wil = u.role === 'admin' ? 'Semua Kecamatan' : 'Kecamatan ' + u.kecamatan;
+      const u = sesi.user, wil = u.role === 'admin' || String(u.kecamatan).toUpperCase() === 'SEMUA' ? 'Semua Kecamatan' : 'Kecamatan ' + u.kecamatan;
       const stat = [['total', 'Total Undangan', '#0f172a', 'Warga terdaftar'], ['hadir', 'Sudah Check-in', '#16a34a', 'Hadir di lokasi'],
       ['terima', 'Terima Bantuan', '#db2777', 'Bantuan diserahkan'], ['belum', 'Belum Hadir', '#ea580c', 'Sisa undangan']];
       const menu = [['checkin', 'fa-qrcode', 'Check-in Kehadiran Warga', 'Scan QR Code atau masukkan NIK untuk konfirmasi kehadiran.'],
@@ -732,7 +732,7 @@
       const f = { q: '', desa: '', status: '', kecamatan: '', halaman: 1 };
       let baris = [], minta = 0;
       $('#isi').innerHTML = `<div class="card"><form class="grid" id="fData">
-    <input name="q" placeholder="Nama / NIK / kode"><select name="kecamatan" ${sesi.user.role === 'admin' ? '' : 'hidden'}><option value="">Semua kecamatan</option></select>
+    <input name="q" placeholder="Nama / NIK / kode"><select name="kecamatan" ${(sesi.user.role === 'admin' || String(sesi.user.kecamatan).toUpperCase() === 'SEMUA') ? '' : 'hidden'}><option value="">Semua kecamatan</option></select>
     <select name="desa"><option value="">Semua desa</option></select>
     <select name="status"><option value="">Semua status</option><option value="hadir">Sudah hadir</option><option value="belum">Belum hadir</option><option value="terima">Sudah terima</option></select>
     <button class="btn">Cari</button></form></div><div class="card" id="hData">Memuat...</div>`;
@@ -824,7 +824,7 @@
         ['<i class="fa fa-qrcode"></i> Pindai QR / Input NIK', (k, h) => cariLalu(k, h, 'checkin')],
         ['<i class="fa fa-user-plus"></i> Tamu Khusus (tak terdaftar)', (k, h) => {
           k.innerHTML = `<form><label>NIK</label><input name="nik" pattern="\\d{16}" inputmode="numeric" required><label>Nama</label><input name="nama" required>
-        <label>Desa</label><input name="desa" required>${sesi.user.role === 'admin' ? '<label>Kecamatan</label><input name="kecamatan" required>' : ''}
+        <label>Desa</label><input name="desa" required>${(sesi.user.role === 'admin' || String(sesi.user.kecamatan).toUpperCase() === 'SEMUA') ? '<label>Kecamatan</label><input name="kecamatan" required>' : ''}
         <p><button class="btn">Lanjut Foto</button></p></form>`;
           const form = k.querySelector('form');
           form.onsubmit = async e => {
