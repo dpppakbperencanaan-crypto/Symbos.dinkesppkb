@@ -18,7 +18,7 @@ function onOpen() {
     .addItem('1. Setup awal', 'setup')
     .addItem('2. Proses pengguna / reset password', 'prosesPengguna')
     .addItem('3. Buat kode undangan yang kosong', 'buatKodeKosong')
-    .addItem('4. Tambah kolom kacamata & tas', 'setupManfaat')
+    .addItem('4. Tambah kolom kacamata & khitan', 'setupManfaat')
     .addToUi();
 }
 

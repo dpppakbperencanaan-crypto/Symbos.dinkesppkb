@@ -6,7 +6,7 @@ function wajibAdmin_(user) {
   if (user.role !== 'admin') throw galat_('Fitur ini khusus admin.');
 }
 
-/** Terima maksimal 500 baris {nik, nama, desa, kecamatan, kategori}. NIK ganda dilewati. */
+/** Terima maksimal 500 baris {nik, nama, desa, kecamatan, kategori, kacamata, khitan}. NIK ganda dilewati. */
 function apiImpor(req, user) {
   wajibAdmin_(user);
   const data = req.baris;
@@ -25,6 +25,7 @@ function apiImpor(req, user) {
       });
     }
 
+    const kolom = kolomUnd_(sh);
     const masuk = [], dilewati = [], nilai = [];
     data.forEach(function (d, i) {
       const nik = String(d.nik || '').trim();
@@ -42,7 +43,8 @@ function apiImpor(req, user) {
       nikAda[nik] = true;
 
       const baris = [kode, nik, nama, desa, kec, kategori];
-      while (baris.length < COL_UND.length) baris.push('');
+      while (baris.length < sh.getLastColumn()) baris.push('');
+      Object.keys(MANFAAT).forEach(function (j) { if (ya_(d[j])) baris[kolom[j + '_hak']] = 'YA'; });
       nilai.push(baris);
       masuk.push({ kode: kode, nik: nik, nama: nama, desa: desa, kecamatan: kec, kategori: kategori });
     });
@@ -51,7 +53,7 @@ function apiImpor(req, user) {
       const kurang = terakhir + nilai.length - sh.getMaxRows();
       if (kurang > 0) sh.insertRowsAfter(sh.getMaxRows(), kurang);
       sh.getRange(terakhir + 1, 1, nilai.length, 2).setNumberFormat('@');
-      sh.getRange(terakhir + 1, 1, nilai.length, COL_UND.length).setValues(nilai);
+      sh.getRange(terakhir + 1, 1, nilai.length, sh.getLastColumn()).setValues(nilai);
       SpreadsheetApp.flush();
       log_(user.email, 'impor', '', nilai.length + ' data');
     }

@@ -770,7 +770,7 @@
     /* ---------- Kerangka petugas ---------- */
     const MENU = [['Dashboard Utama', [['dashboard', 'fa-chart-line', 'Dashboard'], ['data', 'fa-list', 'Data Undangan']]],
     ['Pelayanan', [['cari', 'fa-magnifying-glass', 'Cari Undangan'], ['checkin', 'fa-id-badge', 'Check-in Kehadiran'], ['bantuan', 'fa-gift', 'Distribusi Bantuan'],
-    ['kacamata', 'fa-glasses', 'Distribusi Kacamata'], ['tas', 'fa-bag-shopping', 'Distribusi Tas']]]];
+    ['kacamata', 'fa-glasses', 'Distribusi Kacamata'], ['khitan', 'fa-child', 'Penerima Manfaat Khitan Gratis']]]];
     function kerangka(hal) {
       const u = sesi.user;
       const menu = u.role === 'admin' ? [...MENU, ['Administrasi', [['sasaran', 'fa-database', 'Data Sasaran']]]] : MENU;
@@ -945,28 +945,33 @@
       cariLalu($('#kotak'), $('#hasil'), '');
     }
 
-    /* ---------- Distribusi kacamata & tas ---------- */
+    /* ---------- Distribusi kacamata & khitan gratis ---------- */
     function hManfaat(jenis, nama) {
-      $('#isi').innerHTML = `<h2>Distribusi ${nama}</h2><p class="muted">Verifikasi penerima manfaat, cocokkan wajah, ambil foto serah terima, lalu konfirmasi.</p>
+      const khitan = jenis === 'khitan';
+      const judul = khitan ? 'Penerima Manfaat Khitan Gratis' : 'Distribusi ' + nama;
+      const selesai = khitan ? 'Sudah dilayani' : 'Sudah diserahkan';
+      const sudah = khitan ? 'Peserta sudah tercatat dilayani. Jangan dicatat dua kali.' : nama + ' sudah diterima. Jangan diserahkan lagi.';
+      const petunjuk = khitan ? 'Verifikasi peserta, ambil foto peserta bersama orang tua/wali (jangan memotret tindakan), lalu konfirmasi.' : 'Verifikasi penerima manfaat, cocokkan wajah, ambil foto serah terima, lalu konfirmasi.';
+      $('#isi').innerHTML = `<h2>${judul}</h2><p class="muted">${petunjuk}</p>
       <p><span class="badge" id="mStat">Memuat jumlah...</span></p><div class="card" id="kotak"></div><div id="hasil"></div>`;
       const hasil = $('#hasil'), label = $('#mStat');
       let giliran = 0;
       const hitung = async () => {
         const s = await api('manfaatStats', { jenis });
-        label.textContent = `Penerima ${s.berhak} · Sudah diserahkan ${s.terima} · Sisa ${s.sisa}`;
+        label.textContent = `Penerima ${s.berhak} · ${selesai} ${s.terima} · Sisa ${s.sisa}`;
       };
-      const status = d => `<p><span class="badge ${d.diterimaAt ? 'ok' : ''}">${d.diterimaAt ? nama + ' diterima ' + esc(jam(d.diterimaAt)) : 'Belum menerima ' + nama}</span></p>`;
+      const status = d => `<p><span class="badge ${d.diterimaAt ? 'ok' : ''}">${d.diterimaAt ? (khitan ? 'Dilayani ' : nama + ' diterima ') + esc(jam(d.diterimaAt)) : (khitan ? 'Belum dilayani' : 'Belum menerima ' + nama)}</span></p>`;
       async function tampil(d, no) {
         hasil.innerHTML = `<div class="card">${dataWarga(d)}${status(d)}<img class="pratinjau" hidden alt="Foto saat check-in"><div class="aksi"></div></div>`;
         const aksi = hasil.querySelector('.aksi'), img = hasil.querySelector('img');
         hasil.scrollIntoView({ behavior: 'smooth' });
-        if (!d.berhak) { aksi.innerHTML = `<b>Bukan penerima ${nama}. Jangan diserahkan.</b>`; return }
-        if (d.diterimaAt) { aksi.innerHTML = `<b>${nama} sudah diterima. Jangan diserahkan lagi.</b>`; return }
+        if (!d.berhak) { aksi.innerHTML = `<b>Bukan penerima ${nama}.</b>`; return }
+        if (d.diterimaAt) { aksi.innerHTML = `<b>${sudah}</b>`; return }
         if (!d.checkinAt) { aksi.innerHTML = '<b>Belum check-in.</b> <a class="btn" href="#checkin">Ke Check-in</a>'; return }
         api('foto', { kode: d.kode }).then(src => { if (src) { img.src = src; img.hidden = false } }).catch(() => { });
-        await formBukti(aksi, false, 'Konfirmasi Penyerahan ' + nama, async bukti => {
+        await formBukti(aksi, false, khitan ? 'Konfirmasi Pelayanan Khitan' : 'Konfirmasi Penyerahan ' + nama, async bukti => {
           const baru = await api('manfaatSimpan', { jenis, kode: d.kode, ...bukti });
-          toast(nama + ' tercatat diserahkan.');
+          toast(khitan ? 'Pelayanan khitan tercatat.' : nama + ' tercatat diserahkan.');
           if (no === giliran && hasil.isConnected) { matikanKamera(); hasil.innerHTML = `<div class="card">${dataWarga(baru)}${status(baru)}</div>` }
           if (label.isConnected) hitung().catch(() => { });
         });
@@ -984,7 +989,7 @@
 
     /* ---------- Admin: data basis sasaran ---------- */
     const KOLOM = ['nik', 'nama', 'desa', 'kecamatan', 'kategori'];
-    const KOLOM_IMPOR = [...KOLOM, 'kacamata', 'tas'];
+    const KOLOM_IMPOR = [...KOLOM, 'kacamata', 'khitan'];
 
     /** Baca tempelan Excel (tab) atau CSV (koma / titik koma, boleh berkutip). */
     function bacaTabel(teks) {
@@ -1029,14 +1034,14 @@
     function hSasaran() {
       $('#isi').innerHTML = `<h2>Data Basis Sasaran</h2><p class="muted">Tambahkan penerima bantuan. Kode undangan dan QR dibuat otomatis, NIK ganda dilewati.</p>
         <div class="card"><h3>Impor banyak data</h3>
-          <p>Salin dari Excel lalu tempel, atau pilih file CSV. Urutan kolom: <b>nik, nama, desa, kecamatan, kategori, kacamata, tas</b>. Isi <b>YA</b> pada kacamata/tas untuk penerimanya. Kolom NIK di Excel harus berformat <b>Text</b>.</p>
+          <p>Salin dari Excel lalu tempel, atau pilih file CSV. Urutan kolom: <b>nik, nama, desa, kecamatan, kategori, kacamata, khitan</b>. Isi <b>YA</b> pada kacamata/khitan untuk penerimanya. Kolom NIK di Excel harus berformat <b>Text</b>.</p>
           <div class="row"><button class="btn garis" id="bTemplat">Unduh templat</button><input type="file" id="fCsv" accept=".csv,.txt" style="width:auto"></div>
           <textarea id="tData" rows="8" style="width:100%;margin:12px 0;padding:10px;font:13px monospace" placeholder="3509000000000001&#9;Nama Warga&#9;Lampeji&#9;Mumbulsari&#9;Bantuan Penerima manfaat Kacamata"></textarea>
           <button class="btn" id="bImpor">Generate Data Sasaran</button></div>
         <div class="card"><h3>Tambah satu data</h3><form id="fSatu" class="grid">
           <input name="nik" placeholder="NIK 16 digit" pattern="\\d{16}" inputmode="numeric" required><input name="nama" placeholder="Nama" required>
           <input name="desa" placeholder="Desa" required><input name="kecamatan" placeholder="Kecamatan" required><input name="kategori" placeholder="Kategori">
-          <label><input type="checkbox" name="kacamata" value="YA" style="width:auto"> Penerima kacamata</label><label><input type="checkbox" name="tas" value="YA" style="width:auto"> Penerima tas</label>
+          <label><input type="checkbox" name="kacamata" value="YA" style="width:auto"> Penerima kacamata</label><label><input type="checkbox" name="khitan" value="YA" style="width:auto"> Penerima khitan gratis</label>
           <button class="btn">Tambah</button></form></div>
         <div id="hImpor"></div>
         <div class="card"><h3>Unduh data sasaran</h3><div class="row"><input id="eKec" placeholder="Kecamatan (kosong = semua)" style="width:auto">
@@ -1092,7 +1097,7 @@
       const hal = location.hash.slice(1);
       if (hal === 'login' && !sesi) return halamanLogin();
       const halaman = { dashboard: hDashboard, data: hData, cari: hCari, checkin: hCheckin, bantuan: hBantuan,
-        kacamata: () => hManfaat('kacamata', 'Kacamata'), tas: () => hManfaat('tas', 'Tas') };
+        kacamata: () => hManfaat('kacamata', 'Kacamata'), khitan: () => hManfaat('khitan', 'Khitan Gratis') };
       if (sesi?.user.role === 'admin') halaman.sasaran = hSasaran;
       if (!sesi || hal === 'publik') return halamanPublik();
       const h = halaman[hal] ? hal : 'dashboard';
@@ -1108,7 +1113,7 @@
         return;
       }
       render();
-      try { info = await api('info'); document.title = info.nama_aplikasi || document.title; if (!location.hash.match(/checkin|bantuan|kacamata|tas$/)) render() } catch (e) { toast(e.message, true) }
+      try { info = await api('info'); document.title = info.nama_aplikasi || document.title; if (!location.hash.match(/checkin|bantuan|kacamata|khitan/)) render() } catch (e) { toast(e.message, true) }
       if (sesi && !$('#izin')) modalIzin();
     })();
   </script>

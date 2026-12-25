@@ -1,9 +1,9 @@
 /**
- * Distribusi Kacamata dan Tas.
- * Penerima: kolom kategori menyebut kacamata / tas, atau kacamata_hak / tas_hak diisi YA.
+ * Distribusi Kacamata dan Khitan Gratis.
+ * Penerima: kolom kategori menyebut kacamata / khitan, atau kacamata_hak / khitan_hak diisi YA.
  * Isi TIDAK pada kolom hak untuk mengecualikan seseorang.
  */
-const MANFAAT = { kacamata: 'Kacamata', tas: 'Tas' };
+const MANFAAT = { kacamata: 'Kacamata', khitan: 'Khitan Gratis' };
 const KOLOM_MANFAAT = ['hak', 'at', 'oleh', 'foto', 'lat', 'lng'];
 
 /** Jalankan SEKALI dari editor. Aman dijalankan ulang; data lama tidak diubah. */
@@ -37,8 +37,8 @@ function judulUnd_(sh) {
 function kolomUnd_(sh) {
   const k = {};
   judulUnd_(sh).forEach(function (n, i) { k[n] = i; });
-  if (k.kacamata_hak === undefined || k.tas_hak === undefined) {
-    throw galat_('Kolom kacamata/tas belum ada. Admin perlu menjalankan setupManfaat.');
+  if (k.kacamata_hak === undefined || k.khitan_hak === undefined) {
+    throw galat_('Kolom kacamata/khitan belum ada. Admin perlu menjalankan setupManfaat.');
   }
   return k;
 }
@@ -55,7 +55,7 @@ function ya_(v) {
 function berhak_(r, k, jenis) {
   const hak = String(r[k[jenis + '_hak']]).trim().toUpperCase();
   if (hak === 'YA' || hak === 'TIDAK') return hak === 'YA';
-  const pola = { kacamata: /\bkaca ?mata\b/i, tas: /\btas\b/i };
+  const pola = { kacamata: /\bkaca ?mata\b/i, khitan: /\b(khitan|khitanan|sunat|sunatan)\b/i };
   return pola[jenis].test(String(r[k.kategori]));
 }
 
@@ -68,7 +68,7 @@ function cariBaris_(sh, kode) {
   throw galat_('Data warga tidak ditemukan.');
 }
 
-/** Cari warga (NIK/kode) beserta status kacamata/tas. */
+/** Cari warga (NIK/kode) beserta status kacamata/khitan. */
 function apiManfaatCek(req, user) {
   const jenis = jenisSah_(req.jenis);
   const d = apiLookup(req, user); // pencarian dan batas wilayah sama dengan menu lain
@@ -93,7 +93,7 @@ function apiManfaatSimpan(req, user) {
   try {
     const d = apiManfaatCek({ q: req.kode, jenis: jenis }, user);
     if (!d.berhak) throw galat_('Warga ini tidak terdaftar sebagai penerima ' + MANFAAT[jenis] + '.');
-    if (d.diterimaAt) throw galat_(MANFAAT[jenis] + ' sudah diterima. Jangan diserahkan lagi.');
+    if (d.diterimaAt) throw galat_(MANFAAT[jenis] + ' sudah tercatat diterima.');
     if (!d.checkinAt) throw galat_('Warga belum check-in.');
 
     const sh = sheet_(SHEET.UND);
