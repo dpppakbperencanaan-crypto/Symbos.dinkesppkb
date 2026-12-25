@@ -182,7 +182,7 @@ function apiLogin(req) {
   const cache = CacheService.getScriptCache();
   const kunci = 'gagal:' + email.slice(0, 100);
   const gagal = Number(cache.get(kunci) || 0);
-  if (gagal >= 5) throw galat_('Terlalu banyak percobaan. Coba lagi 15 menit lagi.');
+  if (gagal >= 5) throw galat_('Terlalu banyak percobaan. Coba lagi 1 menit lagi.');
 
   const u = cariUser_(email);
   if (!u || !u.hash || hashSandi_(String(req.password || ''), u.salt) !== u.hash) {
