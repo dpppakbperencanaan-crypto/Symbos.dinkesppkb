@@ -4,7 +4,7 @@
  */
 // Tempel link Google Spreadsheet di antara tanda kutip.
 // Boleh dikosongkan jika script dibuat dari menu Ekstensi > Apps Script di Spreadsheet.
-const LINK_SPREADSHEET = '';
+const LINK_SPREADSHEET = 'https://docs.google.com/spreadsheets/d/1k0Nw4fZ33DBQyUyP-2Gm0xytNX1v6-KvNvoCXIHWq3g/edit?gid=0#gid=0';
 
 const SHEET = { UND: 'Undangan', USR: 'Pengguna', SET: 'Pengaturan', LOG: 'Log' };
 
@@ -111,7 +111,11 @@ function kodeAcak_() {
 /* ---------- Router API ---------- */
 
 function doGet() {
-  return ContentService.createTextOutput('API aktif. Buka aplikasi melalui alamat hosting index.html.');
+  return HtmlService.createHtmlOutput(
+    '<p style="font-family:sans-serif;text-align:center;margin-top:60px">' +
+    '<a href="https://dpppakbperencanaan-crypto.github.io/Symbos.dinkesppkb/" target="_top">' +
+    'Buka Aplikasi BAKSOS DINKESPPKB</a></p>'
+  ).addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 function doPost(e) {
@@ -121,7 +125,7 @@ function doPost(e) {
     out = { ok: true, data: route_(req) };
   } catch (err) {
     console.error(err && err.stack || err);
-    out = { ok: false, error: err.pesan || 'Terjadi kesalahan server. Coba lagi.', kodeError: err.kodeError || '' };
+    out = { ok: false, error: err.pesan || ('Server: ' + err.message), kodeError: err.kodeError || '' };
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -238,4 +242,11 @@ function aman_(v) {
 
 function log_(email, aksi, kode, ket) {
   sheet_(SHEET.LOG).appendRow([new Date(), email, aksi, kode, ket]);
+}
+function cekSistem() {
+  ['Undangan', 'Pengguna', 'Pengaturan', 'Log'].forEach(function (n) {
+    console.log(n + ': ' + (sheet_(n) ? 'ADA' : 'TIDAK ADA'));
+  });
+  console.log(apiInfo());
+  console.log(apiStats({ segarkan: true }, { role: 'admin' }));
 }
