@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Kehadiran &amp; Bantuan</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Source+Serif+4:wght@700&display=swap"
+    rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --pink: #ff6699;
+      --maroon: #8a0f4f;
+      --garis: #f8bbd0;
+      --latar: #fff8f9;
+      --teks: #334155;
+      --abu: #64748b
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      font: 15px/1.55 "IBM Plex Sans", system-ui, sans-serif;
+      background: var(--latar);
+      color: var(--teks)
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: "Source Serif 4", Georgia, serif;
+      color: var(--maroon);
+      margin: 0 0 6px
+    }
+
+    [hidden] {
+      display: none !important
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+      cursor: pointer
+    }
+
+    .btn {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--pink);
+      background: var(--pink);
+      color: #fff;
+      border-radius: 6px;
+      padding: 11px 20px;
+      font: 600 14px "IBM Plex Sans", sans-serif;
+      cursor: pointer
+    }
+
+    .btn.garis {
+      background: #fff;
+      color: var(--maroon);
+      border-color: var(--garis)
+    }
+
+    .btn.biru {
+      background: #2b6cb0;
+      border-color: #2b6cb0
+    }
+
+    .btn:disabled {
+      opacity: .55;
+      cursor: wait
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font: inherit;
+      background: #fff
+    }
+
+    input:focus,
+    select:focus {
+      outline: 2px solid var(--pink)
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 13px;
+      margin: 14px 0 6px
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--garis);
+      border-radius: 10px;
+      padding: 22px;
+      margin-bottom: 18px
+    }
+
+    .muted {
+      color: var(--abu)
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center
+    }
+
+    .grid {
+      display: grid;
+      gap: 18px;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr))
+    }
+
+    .brand {
+      display: flex;
+      gap: 12px;
+      align-items: center
+    }
+
+    .brand img {
+      height: 44px
+    }
+
+    .brand b {
+      display: block;
+      font: 700 20px "Source Serif 4", serif;
+      color: var(--maroon)
+    }
+
+    .brand small {
+      color: var(--abu);
+      text-transform: uppercase;
+      font-size: 11px
+    }
+
+    /* publik */
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 6vw;
+      background: #fff;
+      border-bottom: 3px solid var(--pink)
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: auto;
+      padding: 24px 16px 90px
+    }
+
+    .login {
+      max-width: 500px;
+      margin: auto;
+      padding: 50px 16px;
+      text-align: center
+    }
+
+    .login form {
+      text-align: left
+    }
+
+    .login .brand {
+      flex-direction: column;
+      margin-bottom: 24px
+    }
+
+    /* admin */
+    #app {
+      display: flex;
+      min-height: 100vh
+    }
+
+    aside {
+      width: 270px;
+      background: #fff;
+      border-right: 1px solid var(--garis);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0
+    }
+
+    aside h4 {
+      font-size: 11px;
+      color: #94a3b8;
+      margin: 22px 8px 8px;
+      text-transform: uppercase
+    }
+
+    aside nav a {
+      display: flex;
+      gap: 14px;
+      padding: 13px 16px;
+      border-radius: 8px;
+      font-weight: 600
+    }
+
+    aside nav a i {
+      width: 18px;
+      padding-top: 3px
+    }
+
+    aside nav a.aktif {
+      background: var(--pink);
+      color: #fff
+    }
+
+    main {
+      flex: 1;
+      min-width: 0
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 24px;
+      background: #fff;
+      border-bottom: 1px solid var(--garis)
+    }
+
+    header button {
+      background: none;
+      border: 0;
+      font-size: 19px;
+      color: var(--maroon);
+      cursor: pointer;
+      padding: 6px 10px
+    }
+
+    #isi {
+      padding: 28px;
+      max-width: 1500px
+    }
+
+    .hero {
+      background: linear-gradient(110deg, #1e3a8a, #2563eb);
+      color: #fff;
+      border-radius: 14px;
+      padding: 30px 34px;
+      margin-bottom: 28px;
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+      align-items: center
+    }
+
+    .hero h2 {
+      color: #fff
+    }
+
+    .chip {
+      display: inline-block;
+      background: #ffffff33;
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 600
+    }
+
+    .stat b {
+      display: block;
+      font-size: 30px;
+      margin: 8px 0
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0
+    }
+
+    .badge {
+      display: inline-block;
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #fff7ed;
+      color: #c2410c
+    }
+
+    .badge.ok {
+      background: #ecfdf5;
+      color: #047857
+    }
+
+    .tabel {
+      overflow: auto
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 10px;
+      border-bottom: 1px solid #fce4ec;
+      white-space: nowrap
+    }
+
+    video,
+    .pratinjau {
+      width: 100%;
+      max-width: 420px;
+      border-radius: 10px;
+      background: #000;
+      display: block;
+      margin: 12px 0
+    }
+
+    #reader {
+      max-width: 420px;
+      margin: 12px auto
+    }
+
+    .orang img {
+      width: 100%;
+      aspect-ratio: 3/4;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #f1f5f9
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: #0f172acc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20
+    }
+
+    .modal {
+      background: #fff;
+      border-radius: 22px;
+      max-width: 580px;
+      width: 100%;
+      overflow: auto;
+      max-height: 100%
+    }
+
+    .modal .kepala {
+      background: linear-gradient(120deg, #d81b60, #880e4f);
+      color: #fff;
+      padding: 24px 28px
+    }
+
+    .modal .kepala h2 {
+      color: #fff
+    }
+
+    .modal .badan {
+      padding: 22px 26px
+    }
+
+    .izin {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      border: 1px solid var(--garis);
+      border-radius: 12px;
+      padding: 14px;
+      margin: 12px 0
+    }
+
+    #net {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      background: #fff;
+      border: 1px solid #10b981;
+      color: #065f46;
+      border-radius: 30px;
+      padding: 8px 18px;
+      font-weight: 600;
+      z-index: 10;
+      box-shadow: 0 3px 12px #0002
+    }
+
+    #net.off {
+      border-color: #dc2626;
+      color: #991b1b
+    }
+
+    #toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #065f46;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      z-index: 30;
+      max-width: 92%
+    }
+
+    #toast.gagal {
+      background: #b91c1c
+    }
+
+    #cetak {
+      display: none
+    }
+
+    @media(max-width:800px) {
+      aside {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 15;
+        transform: translateX(-105%);
+        transition: .2s;
+        overflow: auto
+      }
+
+      aside.buka {
+        transform: none;
+        box-shadow: 0 0 30px #0005
+      }
+
+      #isi {
+        padding: 16px
+      }
+
+      .tabs {
+        grid-template-columns: 1fr
+      }
+
+      header {
+        padding: 10px
+      }
+
+      header>div {
+        display: none
+      }
+    }
+
+    @media(min-width:801px) {
+      #menuBtn {
+        visibility: hidden
+      }
+    }
+
+    @media print {
+      body>* {
+        display: none !important
+      }
+
+      #cetak {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px
+      }
+
+      .kartu {
+        border: 1px solid #000;
+        padding: 12px;
+        display: flex;
+        gap: 12px;
+        break-inside: avoid;
+        font-size: 12px
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+  <div id="net">● Online</div>
+  <div id="toast" hidden></div>
+  <div id="cetak"></div>
+
+  <script>
+    // ====== GANTI dengan URL deployment Apps Script Anda (berakhiran /exec) ======
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxXMrJg0FySliB1gAKG9VTDV_c3W3jprWamR2ksdEM7jDqWJnDTGlVAUJwaDy_NXZCg/exec';
+    // =============================================================================
+
+    const $ = s => document.querySelector(s);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const store = {
+      get() { try { return JSON.parse(sessionStorage.sesi || localStorage.sesi || 'null') } catch (e) { return null } },
+      set(v, ingat) { try { (ingat ? localStorage : sessionStorage).sesi = JSON.stringify(v) } catch (e) { } },
+      del() { try { localStorage.removeItem('sesi'); sessionStorage.removeItem('sesi') } catch (e) { } }
+    };
+    let sesi = store.get(), info = {}, gps = null, gpsId = null, stream = null, scanner = null, urutan = 0;
+
+    /* ---------- API & util ---------- */
+    async function api(action, data = {}) {
+      let res;
+      try {
+        // tanpa header Content-Type agar tidak memicu preflight CORS
+        const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, token: sesi?.token, ...data }) });
+        res = await r.json();
+      } catch (e) { throw new Error('Gagal terhubung ke server. Periksa internet, lalu coba lagi.') }
+      if (!res.ok) {
+        if (res.kodeError === 'SESI') keluar();
+        const e = new Error(res.error); e.kode = res.kodeError; throw e;
+      }
+      return res.data;
+    }
+    function toast(pesan, gagal) {
+      const t = $('#toast');
+      t.textContent = pesan; t.className = gagal ? 'gagal' : ''; t.hidden = false;
+      clearTimeout(t.tm); t.tm = setTimeout(() => t.hidden = true, 4500);
+    }
+    async function sibuk(btn, fn) {
+      if (btn) btn.disabled = true;
+      try { await fn() } catch (e) { toast(e.message, true) }
+      finally { if (btn) btn.disabled = false }
+    }
+    const jam = iso => iso ? new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '-';
+    const merek = () => `<div class="brand">${info.logo_url ? `<img src="${esc(info.logo_url)}" alt="Logo">` : ''}<div><b>${esc(info.nama_aplikasi || 'BAKSOS DINKESPPKB')}</b><small>${esc(info.instansi || '')}</small></div></div>`;
+    function status() {
+      const on = navigator.onLine;
+      $('#net').className = on ? '' : 'off';
+      $('#net').textContent = on ? '● Online' : '● Offline (data belum bisa disimpan)';
+    }
+    addEventListener('online', status); addEventListener('offline', status);
+
+    /* ---------- Kamera, GPS, QR ---------- */
+    function matikanKamera() {
+      urutan++;
+      stream?.getTracks().forEach(t => t.stop()); stream = null;
+      const s = scanner; scanner = null;
+      if (s) s.stop().then(() => s.clear()).catch(() => { });
+    }
+    function mintaGps() {
+      return new Promise((ok, gagal) => {
+        if (!navigator.geolocation) return gagal(new Error('Perangkat tidak mendukung GPS.'));
+        navigator.geolocation.getCurrentPosition(p => {
+          gps = { lat: p.coords.latitude, lng: p.coords.longitude }; ok();
+        }, () => gagal(new Error('Lokasi ditolak atau tidak ditemukan. Aktifkan GPS.')), { enableHighAccuracy: true, timeout: 20000 });
+        gpsId ??= navigator.geolocation.watchPosition(
+          p => gps = { lat: p.coords.latitude, lng: p.coords.longitude }, () => { }, { enableHighAccuracy: true });
+      });
+    }
+    function modalIzin() {
+      const d = document.createElement('div');
+      d.className = 'overlay'; d.id = 'izin';
+      d.innerHTML = `<div class="modal"><div class="kepala"><span class="chip">● IZIN PERANGKAT WAJIB</span>
+    <h2><i class="fa fa-shield-halved"></i> Akses Kamera &amp; Lokasi GPS</h2>
+    <div>Untuk memindai QR, foto bukti, dan mencatat titik koordinat.</div></div>
+    <div class="badan"><p>Halo, <b>${esc(sesi.user.nama)}</b>! Izinkan akses berikut di browser:</p>
+    <div class="izin"><div><b><i class="fa fa-camera"></i> Akses Kamera</b><div class="muted">Scan QR &amp; foto bukti penerima</div></div><span class="badge" id="sKam">Menunggu</span></div>
+    <div class="izin"><div><b><i class="fa fa-location-dot"></i> Lokasi GPS</b><div class="muted">Latitude &amp; longitude kegiatan</div></div><span class="badge" id="sGps">Menunggu</span></div>
+    <button class="btn" id="bIzin" style="width:100%">Izinkan Akses</button>
+    <p class="muted" style="text-align:center"><a id="bNanti">Lewati (hanya melihat data)</a></p></div></div>`;
+      document.body.append(d);
+      const set = (id, ok, teks) => { $(id).className = 'badge' + (ok ? ' ok' : ''); $(id).textContent = teks };
+      $('#bNanti').onclick = () => d.remove();
+      $('#bIzin').onclick = e => sibuk(e.target, async () => {
+        set('#sKam', false, 'Meminta izin...');
+        try { (await navigator.mediaDevices.getUserMedia({ video: true })).getTracks().forEach(t => t.stop()); set('#sKam', true, 'Diizinkan') }
+        catch (x) { set('#sKam', false, 'Ditolak'); throw new Error('Izinkan kamera lewat ikon gembok di bilah alamat.') }
+        set('#sGps', false, 'Mencari titik GPS...');
+        try { await mintaGps() } catch (x) { set('#sGps', false, 'Gagal'); throw x }
+        set('#sGps', true, 'Diizinkan');
+        d.remove();
+      });
+    }
+
+    /** Kamera untuk foto bukti. Mengembalikan fungsi yang memberi hasil JPEG. */
+    async function kameraFoto(wadah, depan) {
+      matikanKamera();
+      const giliran = urutan;
+      wadah.innerHTML = `<video autoplay playsinline muted></video><img class="pratinjau" hidden alt="Foto bukti">
+    <div class="row"><button class="btn biru" type="button" data-a="jepret"><i class="fa fa-camera"></i> Ambil Foto</button>
+    <button class="btn garis" type="button" data-a="balik">Ganti Kamera</button></div>`;
+      const v = wadah.querySelector('video'), img = wadah.querySelector('img'), jepret = wadah.querySelector('[data-a=jepret]');
+      let foto = '', mode = depan ? 'user' : 'environment';
+      async function nyala() {
+        stream?.getTracks().forEach(t => t.stop());
+        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode, width: { ideal: 1280 } } });
+        if (giliran !== urutan) return s.getTracks().forEach(t => t.stop()); // sudah pindah halaman
+        stream = s; v.srcObject = s;
+      }
+      jepret.onclick = () => {
+        if (foto) { foto = ''; img.hidden = true; v.hidden = false; jepret.textContent = 'Ambil Foto'; return }
+        if (!v.videoWidth) return toast('Kamera belum siap.', true);
+        const k = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight));
+        const c = document.createElement('canvas');
+        c.width = v.videoWidth * k; c.height = v.videoHeight * k;
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        foto = c.toDataURL('image/jpeg', .7);
+        img.src = foto; img.hidden = false; v.hidden = true; jepret.textContent = 'Ulangi Foto';
+      };
+      wadah.querySelector('[data-a=balik]').onclick = () => { mode = mode === 'user' ? 'environment' : 'user'; nyala().catch(e => toast(e.message, true)) };
+      try { await nyala() } catch (e) { toast('Kamera tidak dapat dibuka. Periksa izin browser.', true) }
+      return () => foto;
+    }
+
+    /** Tombol scan / unggah QR + input NIK. */
+    function kotakCari(el, onKode) {
+      el.innerHTML = `<div class="row"><button class="btn" data-a="scan"><i class="fa fa-camera"></i> Mulai Scan QR Code</button>
+    <label class="btn garis" style="margin:0"><i class="fa fa-file-image"></i> Unggah Gambar QR Code<input type="file" accept="image/*" hidden></label></div>
+    <div id="reader"></div><div id="readerFile" hidden></div>
+    <form class="row" style="margin-top:12px"><input style="flex:1;min-width:220px;width:auto" placeholder="Masukkan 16 digit NIK atau kode undangan..." required>
+    <button class="btn"><i class="fa fa-check"></i> Verifikasi</button></form>`;
+      el.querySelector('form').onsubmit = e => { e.preventDefault(); matikanKamera(); onKode(el.querySelector('input:not([type=file])').value.trim(), e.submitter) };
+      el.querySelector('[data-a=scan]').onclick = async () => {
+        matikanKamera();
+        const s = new Html5Qrcode('reader');
+        try {
+          await s.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, teks => {
+            if (scanner !== s) return; // cegah pemindaian ganda
+            matikanKamera(); onKode(teks);
+          });
+          scanner = s;
+        } catch (e) { toast('Kamera tidak dapat dibuka.', true) }
+      };
+      el.querySelector('input[type=file]').onchange = async e => {
+        const f = e.target.files[0]; if (!f) return;
+        matikanKamera();
+        try { onKode(await new Html5Qrcode('readerFile').scanFile(f, false)) }
+        catch (x) { toast('QR tidak terbaca dari gambar.', true) }
+        e.target.value = '';
+      };
+    }
+
+    /* ---------- Halaman publik & login ---------- */
+    function halamanPublik() {
+      const kartu = (n, j, t) => `<div class="card"><h3>${n}. ${j}</h3><div class="muted">${t}</div></div>`;
+      $('#root').innerHTML = `<div class="top">${merek()}<div class="row"><a href="#cari">Cari Undangan</a><a class="btn" href="#login">LOGIN</a></div></div>
+  <div class="wrap">
+    <div class="card"><h2>Cari Undangan</h2><p class="muted">Masukkan NIK 16 digit atau kode undangan.</p>
+      <form id="fCek" class="row"><input style="flex:1;width:auto" required><button class="btn">Cari</button></form><div id="hCek"></div></div>
+    <div class="grid">${kartu(1, 'Keamanan Kode Unik', 'Setiap undangan diverifikasi dengan kode acak, bukan nama.')}
+      ${kartu(2, 'Bukti Verifikasi Foto', 'Foto kehadiran dan serah terima diambil langsung di lokasi.')}
+      ${kartu(3, 'Jalur Tamu Khusus', 'Tamu tak terdaftar dicatat dengan penanda khusus.')}</div>
+    <div class="card"><h2>Alur &amp; Prosedur Penerimaan</h2><ol>
+      <li><b>Verifikasi kode undangan</b> kepada petugas.</li><li><b>Check-in dan foto</b> sebagai bukti hadir.</li>
+      <li><b>Serah terima bantuan</b> disertai foto.</li><li><b>Pencatatan</b> untuk pemantauan dan audit.</li></ol></div></div>`;
+      $('#fCek').onsubmit = e => {
+        e.preventDefault(); sibuk(e.submitter, async () => {
+          $('#hCek').innerHTML = '';
+          const d = await api('cekUndangan', { q: e.target[0].value });
+          $('#hCek').innerHTML = `<p><b>${esc(d.nama)}</b> — ${esc(d.desa)}, ${esc(d.kecamatan)}<br>
+      <span class="badge ${d.hadir ? 'ok' : ''}">${d.hadir ? 'Sudah hadir' : 'Belum hadir'}</span>
+      <span class="badge ${d.terima ? 'ok' : ''}">${d.terima ? 'Bantuan diterima' : 'Belum menerima'}</span></p>`;
+        })
+      };
+    }
+    function halamanLogin() {
+      $('#root').innerHTML = `<div class="login">${merek()}<form class="card">
+    <h2 style="text-align:center">Masuk Ke Akun</h2><p class="muted" style="text-align:center">Silakan masukkan email dan password Anda.</p>
+    <label>Alamat Email</label><input type="email" name="email" required autocomplete="username">
+    <label>Password</label><div class="row" style="flex-wrap:nowrap"><input type="password" name="password" required autocomplete="current-password"><button type="button" class="btn garis" id="mata" aria-label="Lihat password"><i class="fa fa-eye"></i></button></div>
+    <label><input type="checkbox" name="ingat" style="width:auto"> Ingat saya di perangkat ini</label>
+    <button class="btn" style="width:100%">Masuk</button></form><a href="#">← Kembali ke Halaman Utama</a></div>`;
+      $('#mata').onclick = () => { const p = $('[name=password]'); p.type = p.type === 'password' ? 'text' : 'password' };
+      $('form').onsubmit = e => {
+        e.preventDefault(); const f = e.target; sibuk(e.submitter, async () => {
+          const ingat = f.ingat.checked;
+          sesi = await api('login', { email: f.email.value, password: f.password.value, ingat });
+          store.set(sesi, ingat);
+          location.hash = 'dashboard';
+          modalIzin();
+        })
+      };
+    }
+    function keluar() {
+      store.del(); sesi = null; matikanKamera(); $('#izin')?.remove();
+      location.hash = 'login';
+    }
+
+    /* ---------- Kerangka petugas ---------- */
+    const MENU = [['Dashboard Utama', [['dashboard', 'fa-chart-line', 'Dashboard'], ['data', 'fa-list', 'Data Undangan']]],
+    ['Pelayanan', [['cari', 'fa-magnifying-glass', 'Cari Undangan'], ['checkin', 'fa-id-badge', 'Check-in Kehadiran'], ['bantuan', 'fa-gift', 'Distribusi Bantuan']]]];
+    function kerangka(hal) {
+      const u = sesi.user;
+      $('#root').innerHTML = `<div id="app"><aside>${merek()}<nav style="flex:1">${MENU.map(([j, m]) => `<h4>${j}</h4>` +
+        m.map(([id, ik, n]) => `<a href="#${id}" class="${id === hal ? 'aktif' : ''}"><i class="fa ${ik}"></i>${n}</a>`).join('')).join('')}
+    <h4>Publik</h4><a href="#publik"><i class="fa fa-globe"></i>Halaman Publik</a></nav>
+    <button class="btn garis" id="bKeluar"><i class="fa fa-right-from-bracket"></i> Keluar / Logout</button></aside>
+    <main><header><button id="menuBtn" aria-label="Menu"><i class="fa fa-bars"></i></button><h3 style="flex:1">${esc(MENU.flatMap(m => m[1]).find(m => m[0] === hal)[2])}</h3>
+      <button id="bSync" aria-label="Sinkronkan"><i class="fa fa-rotate"></i></button><button id="bFull" aria-label="Layar penuh"><i class="fa fa-expand"></i></button>
+      <div><b>${esc(u.nama)}</b><div class="muted" style="font-size:12px">${esc(u.email)}</div></div></header><div id="isi"></div></main></div>`;
+      $('#bKeluar').onclick = keluar;
+      $('#menuBtn').onclick = () => $('aside').classList.toggle('buka');
+      $('#bSync').onclick = () => render(true);
+      $('#bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+    }
+
+    /* ---------- Dashboard ---------- */
+    async function hDashboard(segarkan) {
+      const u = sesi.user, wil = u.role === 'admin' ? 'Semua Kecamatan' : 'Kecamatan ' + u.kecamatan;
+      const stat = [['total', 'Total Undangan', '#0f172a', 'Warga terdaftar'], ['hadir', 'Sudah Check-in', '#16a34a', 'Hadir di lokasi'],
+      ['terima', 'Terima Bantuan', '#db2777', 'Bantuan diserahkan'], ['belum', 'Belum Hadir', '#ea580c', 'Sisa undangan']];
+      const menu = [['checkin', 'fa-qrcode', 'Check-in Kehadiran Warga', 'Scan QR Code atau masukkan NIK untuk konfirmasi kehadiran.'],
+      ['bantuan', 'fa-hand-holding-heart', 'Penyerahan Bantuan', 'Verifikasi dan foto penyerahan bagi warga yang sudah hadir.'],
+      ['data', 'fa-users-viewfinder', 'Cari & Data Undangan', 'Data warga, status kehadiran per desa, dan filter kecamatan.']];
+      $('#isi').innerHTML = `<div class="hero"><div><span class="chip">${u.role === 'admin' ? 'Administrator' : 'Petugas Lapangan'} • ${esc(wil)}</span>
+      <h2 style="margin-top:14px">Selamat Datang, ${esc(u.nama)}! 👋</h2><div>Operasional check-in dan penyerahan bantuan — ${esc(info.nama_acara || '')}.</div></div>
+      <div class="row"><a class="btn garis" href="#checkin">Check-in Sekarang</a><a class="btn biru" href="#bantuan">Distribusi Bantuan</a></div></div>
+    <div class="grid">${stat.map(([k, j, w, t]) => `<div class="card stat"><b class="muted" style="font-size:14px;margin:0">${j}</b><b id="s_${k}" style="color:${w}">…</b><span class="muted">${t}</span></div>`).join('')}</div>
+    <h3>⚡ Menu Utama Petugas</h3><div class="grid">${menu.map(([id, ik, j, t]) => `<a class="card" href="#${id}"><h2><i class="fa ${ik}"></i></h2><h3>${j}</h3><div class="muted">${t}</div></a>`).join('')}</div>`;
+      const s = await api('stats', { segarkan });
+      if ($('#s_total')) stat.forEach(([k]) => $('#s_' + k).textContent = s[k].toLocaleString('id-ID'));
+    }
+
+    /* ---------- Data undangan ---------- */
+    async function hData() {
+      const f = { q: '', desa: '', status: '', kecamatan: '', halaman: 1 };
+      let baris = [], minta = 0;
+      $('#isi').innerHTML = `<div class="card"><form class="grid" id="fData">
+    <input name="q" placeholder="Nama / NIK / kode"><select name="kecamatan" ${sesi.user.role === 'admin' ? '' : 'hidden'}><option value="">Semua kecamatan</option></select>
+    <select name="desa"><option value="">Semua desa</option></select>
+    <select name="status"><option value="">Semua status</option><option value="hadir">Sudah hadir</option><option value="belum">Belum hadir</option><option value="terima">Sudah terima</option></select>
+    <button class="btn">Cari</button></form></div><div class="card" id="hData">Memuat...</div>`;
+      const form = $('#fData'), hasil = $('#hData');
+      async function muat() {
+        const no = ++minta;
+        const d = await api('daftar', f);
+        if (no !== minta || !hasil.isConnected) return;
+        baris = d.baris; f.halaman = d.halaman;
+        for (const [n, isi] of [['desa', d.desa], ['kecamatan', d.kecamatan]]) {
+          form[n].innerHTML = form[n].options[0].outerHTML + isi.map(x => `<option>${esc(x)}</option>`).join('');
+          form[n].value = f[n];
+        }
+        hasil.innerHTML = `<div class="row" style="justify-content:space-between"><b>${d.total.toLocaleString('id-ID')} data</b>
+      <button class="btn garis" id="bCetak"><i class="fa fa-print"></i> Cetak kartu QR halaman ini</button></div>
+      <div class="tabel"><table><tr><th>Nama</th><th>NIK</th><th>Desa</th><th>Kode</th><th>Hadir</th><th>Bantuan</th></tr>
+      ${baris.map(r => `<tr><td>${esc(r.nama)}${r.tamuKhusus ? ' <span class="badge">Tamu khusus</span>' : ''}</td><td>${esc(r.nik)}</td><td>${esc(r.desa)}</td><td>${esc(r.kode)}</td>
+      <td>${esc(jam(r.checkinAt))}</td><td>${esc(jam(r.bantuanAt))}</td></tr>`).join('')}</table></div>
+      <div class="row"><button class="btn garis" id="bSblm" ${d.halaman <= 1 ? 'disabled' : ''}>←</button>Halaman ${d.halaman} / ${d.jumlahHalaman}<button class="btn garis" id="bLanjut" ${d.halaman >= d.jumlahHalaman ? 'disabled' : ''}>→</button></div>`;
+        $('#bSblm').onclick = e => { f.halaman--; sibuk(e.target, muat) };
+        $('#bLanjut').onclick = e => { f.halaman++; sibuk(e.target, muat) };
+        $('#bCetak').onclick = () => cetak(baris);
+      }
+      form.onsubmit = e => { e.preventDefault(); Object.assign(f, { q: form.q.value, desa: form.desa.value, status: form.status.value, kecamatan: form.kecamatan.value, halaman: 1 }); sibuk(e.submitter, muat) };
+      await muat();
+    }
+    function cetak(baris) {
+      const c = $('#cetak'); c.innerHTML = '';
+      baris.filter(r => r.kode).forEach(r => {
+        const k = document.createElement('div'); k.className = 'kartu';
+        k.innerHTML = `<div class="q"></div><div><b>UNDANGAN ${esc(info.nama_aplikasi || '')}</b><br>${esc(r.nama)}<br>${esc(r.desa)}, ${esc(r.kecamatan)}<br>${esc(r.kode)}</div>`;
+        c.append(k);
+        new QRCode(k.querySelector('.q'), { text: r.kode, width: 110, height: 110 });
+      });
+      setTimeout(() => print(), 300);
+    }
+
+    /* ---------- Check-in, bantuan, cari ---------- */
+    const dataWarga = d => `<h3>${esc(d.nama)}</h3><div>NIK ${esc(d.nik)}<br>${esc(d.desa)}, Kec. ${esc(d.kecamatan)}<br>${esc(d.kategori)} · ${esc(d.kode)}</div>
+  <p><span class="badge ${d.checkinAt ? 'ok' : ''}">${d.checkinAt ? 'Hadir ' + esc(jam(d.checkinAt)) : 'Belum check-in'}</span>
+  <span class="badge ${d.bantuanAt ? 'ok' : ''}">${d.bantuanAt ? 'Diterima ' + esc(jam(d.bantuanAt)) : 'Belum menerima bantuan'}</span></p>`;
+
+    /** Form foto + GPS lalu simpan. Dipakai check-in, bantuan, dan tamu khusus. */
+    async function formBukti(el, depan, label, kirim) {
+      el.innerHTML = `<div class="kam"></div><button class="btn" style="margin-top:12px"><i class="fa fa-check-double"></i> ${label}</button>`;
+      const btn = el.querySelector(':scope > button');
+      const ambil = await kameraFoto(el.querySelector('.kam'), depan);
+      btn.onclick = () => sibuk(btn, async () => {
+        if (!ambil()) throw new Error('Ambil foto terlebih dahulu.');
+        if (!gps) await mintaGps();
+        await kirim({ foto: ambil(), ...gps });
+      });
+    }
+    async function tampilWarga(el, d, jenis, metode) {
+      matikanKamera();
+      el.innerHTML = `<div class="card">${dataWarga(d)}<div class="aksi"></div></div>`;
+      const aksi = el.querySelector('.aksi');
+      el.scrollIntoView({ behavior: 'smooth' });
+      if (!jenis) return;
+      if (jenis === 'checkin' && d.checkinAt) { aksi.innerHTML = '<b>Sudah check-in.</b>'; return }
+      if (jenis === 'bantuan' && d.bantuanAt) { aksi.innerHTML = '<b>Bantuan sudah diterima. Jangan diserahkan lagi.</b>'; return }
+      if (jenis === 'bantuan' && !d.checkinAt) { aksi.innerHTML = '<b>Belum check-in.</b> <a class="btn" href="#checkin">Ke Check-in</a>'; return }
+      await formBukti(aksi, jenis === 'checkin', jenis === 'checkin' ? 'Konfirmasi Kehadiran' : 'Konfirmasi Penyerahan', async bukti => {
+        const hasil = await api(jenis, { kode: d.kode, metode, ...bukti });
+        toast(jenis === 'checkin' ? 'Check-in berhasil.' : 'Bantuan tercatat diserahkan.');
+        if (el.isConnected) { matikanKamera(); el.innerHTML = `<div class="card">${dataWarga(hasil)}</div>` }
+      });
+    }
+    function cariLalu(kotak, hasil, jenis) {
+      kotakCari(kotak, (q, btn) => sibuk(btn, async () => {
+        hasil.innerHTML = '<p>Memeriksa...</p>';
+        try { const d = await api('lookup', { q }); if (hasil.isConnected) await tampilWarga(hasil, d, jenis) }
+        catch (e) { hasil.innerHTML = ''; throw e }
+      }));
+    }
+    function duaTab(judul, ket, a, b) {
+      $('#isi').innerHTML = `<h2>${judul}</h2><p class="muted">${ket}</p><div class="tabs"><button class="btn" id="t1">${a[0]}</button><button class="btn garis" id="t2">${b[0]}</button></div>
+    <div class="card" id="kotak"></div><div id="hasil"></div>`;
+      const pilih = n => {
+        matikanKamera(); $('#hasil').innerHTML = '';
+        $('#t1').className = 'btn' + (n === 1 ? '' : ' garis'); $('#t2').className = 'btn' + (n === 2 ? '' : ' garis');
+        (n === 1 ? a : b)[1]($('#kotak'), $('#hasil'));
+      };
+      $('#t1').onclick = () => pilih(1); $('#t2').onclick = () => pilih(2);
+      pilih(1);
+    }
+    function hCheckin() {
+      duaTab('Check-in Kehadiran', 'Pindai QR Code atau cocokkan NIK di lokasi acara.',
+        ['<i class="fa fa-qrcode"></i> Pindai QR / Input NIK', (k, h) => cariLalu(k, h, 'checkin')],
+        ['<i class="fa fa-user-plus"></i> Tamu Khusus (tak terdaftar)', (k, h) => {
+          k.innerHTML = `<form><label>NIK</label><input name="nik" pattern="\\d{16}" inputmode="numeric" required><label>Nama</label><input name="nama" required>
+        <label>Desa</label><input name="desa" required>${sesi.user.role === 'admin' ? '<label>Kecamatan</label><input name="kecamatan" required>' : ''}
+        <p><button class="btn">Lanjut Foto</button></p></form>`;
+          const form = k.querySelector('form');
+          form.onsubmit = async e => {
+            e.preventDefault(); h.innerHTML = '<div class="card"><div></div></div>';
+            await formBukti(h.querySelector('.card > div'), true, 'Catat Tamu Khusus', async bukti => {
+              const d = await api('tamuKhusus', { ...Object.fromEntries(new FormData(form)), ...bukti });
+              toast('Tamu khusus tercatat hadir.');
+              if (h.isConnected) { matikanKamera(); form.reset(); h.innerHTML = `<div class="card">${dataWarga(d)}</div>` }
+            });
+          };
+        }]);
+    }
+    function hBantuan() {
+      duaTab('Distribusi Bantuan', 'Verifikasi warga, ambil foto serah terima, lalu konfirmasi.',
+        ['<i class="fa fa-qrcode"></i> Metode Utama: Via NIK / QR Code', (k, h) => cariLalu(k, h, 'bantuan')],
+        ['<i class="fa fa-camera"></i> Alternatif: Pencocokan Foto Wajah (Visual)', (k, h) => {
+          k.innerHTML = `<p class="muted">Cari nama atau desa, lalu cocokkan wajah warga dengan foto saat check-in.</p>
+        <form class="row"><input style="flex:1;width:auto" minlength="3" required placeholder="Nama / desa"><button class="btn">Cari</button></form><div class="grid" id="org" style="margin-top:14px"></div>`;
+          k.querySelector('form').onsubmit = e => {
+            e.preventDefault(); sibuk(e.submitter, async () => {
+              matikanKamera(); h.innerHTML = '';
+              const list = await api('kandidat', { q: e.target[0].value }), wadah = k.querySelector('#org');
+              wadah.innerHTML = list.length ? '' : '<p>Tidak ada warga hadir yang cocok.</p>';
+              for (const d of list) {
+                const c = document.createElement('div'); c.className = 'orang card';
+                c.innerHTML = `<img alt="Memuat foto"><b>${esc(d.nama)}</b><div class="muted">${esc(d.desa)}</div><button class="btn">Cocok, pilih</button>`;
+                c.querySelector('button').onclick = () => tampilWarga(h, d, 'bantuan', 'VISUAL');
+                wadah.append(c);
+              }
+              const cards = [...wadah.querySelectorAll('.orang')];
+              for (let i = 0; i < list.length && cards[i].isConnected; i++) {
+                if (list[i].adaFoto) cards[i].querySelector('img').src = await api('foto', { kode: list[i].kode });
+              }
+            })
+          };
+        }]);
+    }
+    function hCari() {
+      $('#isi').innerHTML = `<h2>Cari Undangan</h2><p class="muted">Cek status warga lewat QR, NIK, atau kode.</p><div class="card" id="kotak"></div><div id="hasil"></div>`;
+      cariLalu($('#kotak'), $('#hasil'), '');
+    }
+
+    /* ---------- Router ---------- */
+    function render(segarkan) {
+      matikanKamera();
+      const hal = location.hash.slice(1);
+      if (hal === 'login' && !sesi) return halamanLogin();
+      const halaman = { dashboard: hDashboard, data: hData, cari: hCari, checkin: hCheckin, bantuan: hBantuan };
+      if (!sesi || hal === 'publik') return halamanPublik();
+      const h = halaman[hal] ? hal : 'dashboard';
+      kerangka(h);
+      Promise.resolve(halaman[h](segarkan === true)).catch(e => toast(e.message, true));
+    }
+    addEventListener('hashchange', () => render());
+    (async () => {
+      status();
+      if (!API_URL.startsWith('https://')) {
+        $('#root').innerHTML = '<div class="wrap"><div class="card"><h2>Belum dikonfigurasi</h2>Isi <b>API_URL</b> di index.html dengan URL web app Apps Script.</div></div>';
+        return;
+      }
+      render();
+      try { info = await api('info'); document.title = info.nama_aplikasi || document.title; if (!location.hash.match(/checkin|bantuan/)) render() } catch (e) { toast(e.message, true) }
+      if (sesi && !$('#izin')) modalIzin();
+    })();
+  </script>
+</body>
+
+</html>
