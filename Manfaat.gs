@@ -121,7 +121,7 @@ function apiManfaatStats(req, user) {
   const sh = sheet_(SHEET.UND);
   const k = kolomUnd_(sh);
   const wil = String(user.kecamatan || '').trim().toUpperCase();
-  const semua = user.role === 'admin' || wil === 'SEMUA';
+  const semua = semuaWilayah_(user);
   let berhak = 0, terima = 0;
   sh.getDataRange().getValues().slice(1).forEach(function (r) {
     if (!semua && String(r[k.kecamatan]).trim().toUpperCase() !== wil) return;

@@ -588,6 +588,9 @@
     };
     let sesi = store.get(), info = {}, gps = null, gpsId = null, stream = null, scanner = null, urutan = 0;
 
+    // harus sama dengan semuaWilayah_() di Api.gs
+    const semuaWilayah = u => u.role === 'admin' || /^(semua|seluruh)\b/i.test(String(u.kecamatan).trim());
+
     /* ---------- API & util ---------- */
     async function api(action, data = {}) {
       let res;
@@ -789,7 +792,7 @@
 
     /* ---------- Dashboard ---------- */
     async function hDashboard(segarkan) {
-      const u = sesi.user, wil = u.role === 'admin' || String(u.kecamatan).toUpperCase() === 'SEMUA' ? 'Semua Kecamatan' : 'Kecamatan ' + u.kecamatan;
+      const u = sesi.user, wil = semuaWilayah(u) ? 'Semua Kecamatan' : 'Kecamatan ' + u.kecamatan;
       const stat = [['total', 'Total Undangan', '#0f172a', 'Warga terdaftar'], ['hadir', 'Sudah Check-in', '#16a34a', 'Hadir di lokasi'],
       ['terima', 'Terima Bantuan', '#db2777', 'Bantuan diserahkan'], ['belum', 'Belum Hadir', '#ea580c', 'Sisa undangan']];
       const menu = [['checkin', 'fa-qrcode', 'Check-in Kehadiran Warga', 'Scan QR Code atau masukkan NIK untuk konfirmasi kehadiran.'],
@@ -904,7 +907,7 @@
         ['<i class="fa fa-qrcode"></i> Pindai QR / Input NIK', (k, h) => cariLalu(k, h, 'checkin')],
         ['<i class="fa fa-user-plus"></i> Tamu Khusus (tak terdaftar)', (k, h) => {
           k.innerHTML = `<form><label>NIK</label><input name="nik" pattern="\\d{16}" inputmode="numeric" required><label>Nama</label><input name="nama" required>
-        <label>Desa</label><input name="desa" required>${(sesi.user.role === 'admin' || String(sesi.user.kecamatan).toUpperCase() === 'SEMUA') ? '<label>Kecamatan</label><input name="kecamatan" required>' : ''}
+        <label>Desa</label><input name="desa" required>${semuaWilayah(sesi.user) ? '<label>Kecamatan</label><input name="kecamatan" required>' : ''}
         <p><button class="btn">Lanjut Foto</button></p></form>`;
           const form = k.querySelector('form');
           form.onsubmit = async e => {
