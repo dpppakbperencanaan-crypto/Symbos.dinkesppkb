@@ -907,7 +907,7 @@
         ['<i class="fa fa-qrcode"></i> Pindai QR / Input NIK', (k, h) => cariLalu(k, h, 'checkin')],
         ['<i class="fa fa-user-plus"></i> Tamu Khusus (tak terdaftar)', (k, h) => {
           k.innerHTML = `<form><label>NIK</label><input name="nik" pattern="\\d{16}" inputmode="numeric" required><label>Nama</label><input name="nama" required>
-        <label>Desa</label><input name="desa" required>${semuaWilayah(sesi.user) ? '<label>Kecamatan</label><input name="kecamatan" required>' : ''}
+        <label>Desa</label><input name="desa" required><label>Kecamatan</label><input name="kecamatan" required ${semuaWilayah(sesi.user) ? '' : `value="${esc(sesi.user.kecamatan)}" readonly`}>
         <p><button class="btn">Lanjut Foto</button></p></form>`;
           const form = k.querySelector('form');
           form.onsubmit = async e => {
