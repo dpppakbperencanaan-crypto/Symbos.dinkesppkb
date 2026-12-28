@@ -1,32 +1,122 @@
 /**
- * Distribusi Kacamata dan Khitan Gratis.
- * Penerima: kolom kategori menyebut kacamata / khitan, atau kacamata_hak / khitan_hak diisi YA.
+ * Jenis bantuan dan penerima manfaat. Daftarnya diatur admin lewat menu "Jenis Bantuan".
+ * Penerima: kolom kategori menyebut salah satu kata kunci, atau kolom <id>_hak diisi YA.
  * Isi TIDAK pada kolom hak untuk mengecualikan seseorang.
  */
-const MANFAAT = { kacamata: 'Kacamata', khitan: 'Khitan Gratis' };
+const SHEET_JENIS = 'JenisBantuan';
+const COL_JENIS = ['id', 'nama', 'kata_kunci', 'tipe', 'aktif'];
+const JENIS_AWAL = [
+  ['bantuan', 'Bantuan', '', 'serah', 'YA'],
+  ['kacamata', 'Kacamata', 'kacamata, kaca mata', 'serah', 'YA'],
+  ['khitan', 'Khitan Gratis', 'khitan, khitanan, sunat, sunatan', 'layanan', 'YA']
+];
 const KOLOM_MANFAAT = ['hak', 'at', 'oleh', 'foto', 'lat', 'lng'];
+
+function daftarJenis_() {
+  const sh = sheet_(SHEET_JENIS);
+  const rows = sh && sh.getLastRow() > 1
+    ? sh.getRange(2, 1, sh.getLastRow() - 1, COL_JENIS.length).getValues() : JENIS_AWAL;
+  return rows.filter(function (r) { return r[0]; }).map(function (r) {
+    return { id: String(r[0]), nama: String(r[1]), kata: String(r[2]), tipe: String(r[3]), aktif: ya_(r[4]) };
+  });
+}
+
+function cariJenis_(id) {
+  return daftarJenis_().filter(function (j) { return j.id === id; })[0];
+}
+
+/** Semua jenis selain bantuan utama (yang punya kolom sendiri di sheet Undangan). */
+function idManfaat_() {
+  return daftarJenis_().map(function (j) { return j.id; }).filter(function (id) { return id !== 'bantuan'; });
+}
+
+/** Tambahkan kolom yang belum ada. Panggil hanya saat memegang lock. */
+function pastikanKolom_(ids) {
+  const sh = sheet_(SHEET.UND);
+  const judul = judulUnd_(sh);
+  const baru = [];
+  ids.forEach(function (j) {
+    KOLOM_MANFAAT.forEach(function (k) {
+      if (judul.indexOf(j + '_' + k) < 0) baru.push(j + '_' + k);
+    });
+  });
+  if (!baru.length) return;
+  const awal = sh.getLastColumn() + 1;
+  const kurang = awal + baru.length - 1 - sh.getMaxColumns();
+  if (kurang > 0) sh.insertColumnsAfter(sh.getMaxColumns(), kurang);
+  sh.getRange(1, awal, 1, baru.length).setValues([baru]).setFontWeight('bold');
+}
 
 /** Jalankan SEKALI dari editor. Aman dijalankan ulang; data lama tidak diubah. */
 function setupManfaat() {
-  const sh = sheet_(SHEET.UND);
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const judul = judulUnd_(sh);
-    const baru = [];
-    Object.keys(MANFAAT).forEach(function (j) {
-      KOLOM_MANFAAT.forEach(function (k) {
-        if (judul.indexOf(j + '_' + k) < 0) baru.push(j + '_' + k);
-      });
-    });
-    if (!baru.length) return;
-    const awal = sh.getLastColumn() + 1;
-    const kurang = awal + baru.length - 1 - sh.getMaxColumns();
-    if (kurang > 0) sh.insertColumnsAfter(sh.getMaxColumns(), kurang);
-    sh.getRange(1, awal, 1, baru.length).setValues([baru]).setFontWeight('bold');
+    pastikanKolom_(idManfaat_());
   } finally {
     lock.releaseLock();
   }
+}
+
+function apiJenisDaftar() {
+  return daftarJenis_();
+}
+
+/** Admin: tambah jenis baru (tanpa id) atau ubah yang sudah ada. */
+function apiJenisSimpan(req, user) {
+  wajibAdmin_(user);
+  const nama = aman_(req.nama).slice(0, 40);
+  if (!nama) throw galat_('Nama jenis wajib diisi.');
+  const kata = aman_(req.kata);
+  const tipe = req.tipe === 'layanan' ? 'layanan' : 'serah';
+  const aktif = req.aktif ? 'YA' : 'TIDAK';
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) throw galat_('Server sibuk. Coba sekali lagi.');
+  try {
+    const rows = daftarJenis_().map(function (j) { return [j.id, j.nama, j.kata, j.tipe, j.aktif ? 'YA' : 'TIDAK']; });
+    const sama = rows.filter(function (r) { return r[1].toLowerCase() === nama.toLowerCase() && r[0] !== req.id; });
+    if (sama.length) throw galat_('Nama jenis sudah dipakai.');
+    let baris;
+    if (req.id) {
+      baris = rows.filter(function (r) { return r[0] === req.id; })[0];
+      if (!baris) throw galat_('Jenis manfaat tidak dikenal.');
+    } else {
+      const slug = nama.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 20) || 'jenis';
+      let id = 'm_' + slug, i = 2;
+      const ada = function (r) { return r[0] === id; };
+      while (rows.some(ada)) id = 'm_' + slug + i++;
+      baris = [id, '', '', '', ''];
+      rows.push(baris);
+    }
+    baris[1] = nama;
+    baris[4] = aktif;
+    if (baris[0] !== 'bantuan') { baris[2] = kata; baris[3] = tipe; }
+
+    pastikanKolom_(rows.map(function (r) { return r[0]; }).filter(function (id) { return id !== 'bantuan'; }));
+    const sh = sheetBaru_(ss_(), SHEET_JENIS, COL_JENIS);
+    sh.getRange(2, 1, rows.length, COL_JENIS.length).setValues(rows);
+    SpreadsheetApp.flush();
+    log_(user.email, 'jenis', baris[0], nama + ' (' + aktif + ')');
+    return daftarJenis_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Jenis yang berlaku untuk satu warga, untuk tombol lanjutan setelah check-in. */
+function apiManfaatWarga(req, user) {
+  const d = apiLookup({ q: req.kode }, user);
+  const sh = sheet_(SHEET.UND);
+  const judul = judulUnd_(sh);
+  const k = {};
+  judul.forEach(function (n, i) { k[n] = i; });
+  const r = sh.getRange(cariBaris_(sh, d.kode), 1, 1, sh.getLastColumn()).getValues()[0];
+  return daftarJenis_().filter(function (j) { return j.aktif; }).map(function (j) {
+    if (j.id === 'bantuan') return { id: j.id, berhak: true, selesai: !!d.bantuanAt };
+    const ada = k[j.id + '_hak'] !== undefined;
+    return { id: j.id, berhak: ada && berhak_(r, k, j.id), selesai: ada && !!r[k[j.id + '_at']] };
+  });
 }
 
 function judulUnd_(sh) {
@@ -37,26 +127,29 @@ function judulUnd_(sh) {
 function kolomUnd_(sh) {
   const k = {};
   judulUnd_(sh).forEach(function (n, i) { k[n] = i; });
-  if (k.kacamata_hak === undefined || k.khitan_hak === undefined) {
-    throw galat_('Kolom kacamata/khitan belum ada. Admin perlu menjalankan setupManfaat.');
-  }
+  const kurang = idManfaat_().some(function (j) { return k[j + '_hak'] === undefined; });
+  if (kurang) throw galat_('Kolom manfaat belum ada. Admin perlu menjalankan setupManfaat.');
   return k;
 }
 
 function jenisSah_(jenis) {
-  if (!MANFAAT.hasOwnProperty(jenis)) throw galat_('Jenis manfaat tidak dikenal.');
-  return jenis;
+  const j = cariJenis_(jenis);
+  if (!j || j.id === 'bantuan') throw galat_('Jenis manfaat tidak dikenal.');
+  if (!j.aktif) throw galat_(j.nama + ' sedang dinonaktifkan admin.');
+  return j.id;
 }
 
 function ya_(v) {
   return String(v).trim().toUpperCase() === 'YA';
 }
 
-function berhak_(r, k, jenis) {
+function berhak_(r, k, jenis, info) {
   const hak = String(r[k[jenis + '_hak']]).trim().toUpperCase();
   if (hak === 'YA' || hak === 'TIDAK') return hak === 'YA';
-  const pola = { kacamata: /\bkaca ?mata\b/i, khitan: /\b(khitan|khitanan|sunat|sunatan)\b/i };
-  return pola[jenis].test(String(r[k.kategori]));
+  const kata = (info || cariJenis_(jenis)).kata.split(',').map(function (s) {
+    return s.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }).filter(String);
+  return kata.length > 0 && new RegExp('\\b(' + kata.join('|') + ')\\b', 'i').test(String(r[k.kategori]));
 }
 
 function cariBaris_(sh, kode) {
@@ -92,8 +185,8 @@ function apiManfaatSimpan(req, user) {
   if (!lock.tryLock(25000)) throw galat_('Server sibuk. Coba sekali lagi.');
   try {
     const d = apiManfaatCek({ q: req.kode, jenis: jenis }, user);
-    if (!d.berhak) throw galat_('Warga ini tidak terdaftar sebagai penerima ' + MANFAAT[jenis] + '.');
-    if (d.diterimaAt) throw galat_(MANFAAT[jenis] + ' sudah tercatat diterima.');
+    if (!d.berhak) throw galat_('Warga ini tidak terdaftar sebagai penerima ' + cariJenis_(jenis).nama + '.');
+    if (d.diterimaAt) throw galat_(cariJenis_(jenis).nama + ' sudah tercatat diterima.');
     if (!d.checkinAt) throw galat_('Warga belum check-in.');
 
     const sh = sheet_(SHEET.UND);
@@ -123,9 +216,10 @@ function apiManfaatStats(req, user) {
   const wil = String(user.kecamatan || '').trim().toUpperCase();
   const semua = semuaWilayah_(user);
   let berhak = 0, terima = 0;
+  const info = cariJenis_(jenis);
   sh.getDataRange().getValues().slice(1).forEach(function (r) {
     if (!semua && String(r[k.kecamatan]).trim().toUpperCase() !== wil) return;
-    if (!berhak_(r, k, jenis)) return;
+    if (!berhak_(r, k, jenis, info)) return;
     berhak++;
     if (r[k[jenis + '_at']]) terima++;
   });

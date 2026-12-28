@@ -498,7 +498,7 @@
       .kartu {
         height: 136mm;
         border: 1.5px solid #000;
-        padding: 9mm;
+        padding: 6mm 9mm;
         break-inside: avoid;
         overflow: hidden
       }
@@ -517,11 +517,11 @@
         text-align: center;
         border-bottom: 1.5px solid #000;
         padding-bottom: 3mm;
-        margin-bottom: 6mm
+        margin-bottom: 4mm
       }
 
       .kartu h2 img {
-        height: 24mm;
+        height: 20mm;
         vertical-align: middle;
         margin-right: 4mm
       }
@@ -561,6 +561,15 @@
       .kartu th {
         width: 34mm
       }
+
+      .kartu .waktu {
+        margin-top: 3mm;
+        border: 1.5px solid #000;
+        padding: 2mm;
+        text-align: center;
+        font-weight: 700;
+        font-size: 14pt
+      }
     }
   </style>
 </head>
@@ -591,6 +600,18 @@
     // harus sama dengan semuaWilayah_() di Api.gs
     const semuaWilayah = u => u.role === 'admin' || /^(semua|seluruh)\b/i.test(String(u.kecamatan).trim());
 
+    // Daftar jenis bantuan dibaca dari server (diatur admin). Ini hanya cadangan.
+    const JENIS_AWAL = [{ id: 'bantuan', nama: 'Bantuan', kata: '', tipe: 'serah', aktif: true },
+      { id: 'kacamata', nama: 'Kacamata', kata: 'kacamata, kaca mata', tipe: 'serah', aktif: true },
+      { id: 'khitan', nama: 'Khitan Gratis', kata: 'khitan, khitanan, sunat, sunatan', tipe: 'layanan', aktif: true }];
+    let daftarJenis = null, muatan = null;
+    const labelJenis = j => (j.tipe === 'layanan' ? 'Penerima Manfaat ' : 'Distribusi ') + j.nama;
+    const ikonJenis = j => ({ bantuan: 'fa-gift', kacamata: 'fa-glasses', khitan: 'fa-child' }[j.id] || 'fa-box-open');
+    const manfaat = () => daftarJenis.filter(j => j.id !== 'bantuan');
+    const muatJenis = () => muatan ??= api('jenisDaftar').then(d => daftarJenis = d)
+      .catch(e => { if (sesi) { daftarJenis = JENIS_AWAL; toast(e.message, true) } })
+      .finally(() => muatan = null);
+
     /* ---------- API & util ---------- */
     async function api(action, data = {}) {
       let res;
@@ -603,8 +624,23 @@
         if (res.kodeError === 'SESI') keluar();
         const e = new Error(res.error); e.kode = res.kodeError; throw e;
       }
+      // setiap penyerahan yang berhasil juga dicatat ke Spreadsheet laporan
+      if (action === 'bantuan' || action === 'manfaatSimpan') {
+        catatLaporan({ kode: res.data.kode, jenis: data.jenis || 'bantuan', nama: res.data.nama, nik: res.data.nik })
+          .catch(e => toast('Penyerahan tersimpan, tetapi belum masuk laporan: ' + e.message, true));
+      }
       return res.data;
     }
+    /** Barcode (QR) tanda terima berisi nama dan NIK, dibuat di perangkat. */
+    function barcodeTtd(nama, nik) {
+      const d = document.createElement('div');
+      new QRCode(d, { text: `Nama: ${nama}\nNIK: ${nik}`, width: 200, height: 200 });
+      const c = document.createElement('canvas'); c.width = c.height = 232;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 232, 232);
+      g.drawImage(d.querySelector('canvas'), 16, 16);
+      return c.toDataURL('image/png');
+    }
+    const catatLaporan = async p => api('laporanTulis', { kode: p.kode, jenis: p.jenis, ttd: barcodeTtd(p.nama, p.nik) });
     function toast(pesan, gagal) {
       const t = $('#toast');
       t.textContent = pesan; t.className = gagal ? 'gagal' : ''; t.hidden = false;
@@ -766,22 +802,22 @@
       };
     }
     function keluar() {
-      store.del(); sesi = null; matikanKamera(); $('#izin')?.remove();
+      store.del(); sesi = null; daftarJenis = null; matikanKamera(); $('#izin')?.remove();
       location.hash = 'login';
     }
 
     /* ---------- Kerangka petugas ---------- */
     const MENU = [['Dashboard Utama', [['dashboard', 'fa-chart-line', 'Dashboard'], ['data', 'fa-list', 'Data Undangan']]],
-    ['Pelayanan', [['cari', 'fa-magnifying-glass', 'Cari Undangan'], ['checkin', 'fa-id-badge', 'Check-in Kehadiran'], ['bantuan', 'fa-gift', 'Distribusi Bantuan'],
-    ['kacamata', 'fa-glasses', 'Distribusi Kacamata'], ['khitan', 'fa-child', 'Penerima Manfaat Khitan Gratis']]]];
+    ['Pelayanan', [['cari', 'fa-magnifying-glass', 'Cari Undangan'], ['checkin', 'fa-id-badge', 'Check-in Kehadiran'], ['gelombang', 'fa-clock', 'Jadwal Gelombang']]]];
     function kerangka(hal) {
       const u = sesi.user;
-      const menu = u.role === 'admin' ? [...MENU, ['Administrasi', [['sasaran', 'fa-database', 'Data Sasaran']]]] : MENU;
+      const menu = [MENU[0], ['Pelayanan', [...MENU[1][1], ...daftarJenis.filter(j => j.aktif).map(j => [j.id, ikonJenis(j), esc(labelJenis(j))])]]];
+      if (u.role === 'admin') menu.push(['Administrasi', [['sasaran', 'fa-database', 'Data Sasaran'], ['jenis', 'fa-sliders', 'Jenis Bantuan']]]);
       $('#root').innerHTML = `<div id="app"><aside>${merek()}<nav style="flex:1">${menu.map(([j, m]) => `<h4>${j}</h4>` +
         m.map(([id, ik, n]) => `<a href="#${id}" class="${id === hal ? 'aktif' : ''}"><i class="fa ${ik}"></i>${n}</a>`).join('')).join('')}
     <h4>Publik</h4><a href="#publik"><i class="fa fa-globe"></i>Halaman Publik</a></nav>
     <button class="btn garis" id="bKeluar"><i class="fa fa-right-from-bracket"></i> Keluar / Logout</button></aside>
-    <main><header><button id="menuBtn" aria-label="Menu"><i class="fa fa-bars"></i></button><h3 style="flex:1">${esc(menu.flatMap(m => m[1]).find(m => m[0] === hal)[2])}</h3>
+    <main><header><button id="menuBtn" aria-label="Menu"><i class="fa fa-bars"></i></button><h3 style="flex:1">${menu.flatMap(m => m[1]).find(m => m[0] === hal)[2]}</h3>
       <button id="bSync" aria-label="Sinkronkan"><i class="fa fa-rotate"></i></button><button id="bFull" aria-label="Layar penuh"><i class="fa fa-expand"></i></button>
       <div><b>${esc(u.nama)}</b><div class="muted" style="font-size:12px">${esc(u.email)}</div></div></header><div id="isi"></div></main></div>`;
       $('#bKeluar').onclick = keluar;
@@ -797,10 +833,10 @@
       ['terima', 'Terima Bantuan', '#db2777', 'Bantuan diserahkan'], ['belum', 'Belum Hadir', '#ea580c', 'Sisa undangan']];
       const menu = [['checkin', 'fa-qrcode', 'Check-in Kehadiran Warga', 'Scan QR Code atau masukkan NIK untuk konfirmasi kehadiran.'],
       ['bantuan', 'fa-hand-holding-heart', 'Penyerahan Bantuan', 'Verifikasi dan foto penyerahan bagi warga yang sudah hadir.'],
-      ['data', 'fa-users-viewfinder', 'Cari & Data Undangan', 'Data warga, status kehadiran per desa, dan filter kecamatan.']];
+      ['data', 'fa-users-viewfinder', 'Cari & Data Undangan', 'Data warga, status kehadiran per desa, dan filter kecamatan.']]
+        .filter(m => m[0] !== 'bantuan' || daftarJenis.some(j => j.id === 'bantuan' && j.aktif));
       $('#isi').innerHTML = `<div class="hero"><div><span class="chip">${u.role === 'admin' ? 'Administrator' : 'Petugas Lapangan'} • ${esc(wil)}</span>
-      <h2 style="margin-top:14px">Selamat Datang, ${esc(u.nama)}! 👋</h2><div>Operasional check-in dan penyerahan bantuan — ${esc(info.nama_acara || '')}.</div></div>
-      <div class="row"><a class="btn garis" href="#checkin">Check-in Sekarang</a><a class="btn biru" href="#bantuan">Distribusi Bantuan</a></div></div>
+      <h2 style="margin-top:14px">Selamat Datang, ${esc(u.nama)}! 👋</h2><div>Operasional check-in dan penyerahan bantuan — ${esc(info.nama_acara || '')}.</div></div></div>
     <div class="grid">${stat.map(([k, j, w, t]) => `<div class="card stat"><b class="muted" style="font-size:14px;margin:0">${j}</b><b id="s_${k}" style="color:${w}">…</b><span class="muted">${t}</span></div>`).join('')}</div>
     <h3>⚡ Menu Utama Petugas</h3><div class="grid">${menu.map(([id, ik, j, t]) => `<a class="card" href="#${id}"><h2><i class="fa ${ik}"></i></h2><h3>${j}</h3><div class="muted">${t}</div></a>`).join('')}</div>`;
       const s = await api('stats', { segarkan });
@@ -840,17 +876,53 @@
       form.kecamatan.onchange = () => { form.kategori.value = '' };
       await muat();
     }
-    function cetak(baris) {
+    const romawi = n => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'][n - 1];
+    function waktuHadir(g) {
+      const titik = '........';
+      return `<div class="waktu">WAKTU KEHADIRAN — Gelombang ${g ? romawi(g.nomor) : titik}<br>Jam : ${g ? g.mulai.replace(':', '.') : titik} s/d ${g ? g.selesai.replace(':', '.') : titik} WIB</div>`;
+    }
+    async function cetak(baris) {
+      let jadwal = {};
+      try { jadwal = await api('gelombangPeserta', { kodes: baris.map(r => r.kode) }) }
+      catch (e) { return toast('Jadwal gelombang gagal dimuat, kartu belum dicetak: ' + e.message, true) }
       const c = $('#cetak'); c.innerHTML = '';
       baris.filter(r => r.kode).forEach(r => {
         const k = document.createElement('div'); k.className = 'kartu';
         const data = [['Nama', r.nama], ['NIK', r.nik], ['Desa', r.desa], ['Kecamatan', r.kecamatan], ['Kategori', r.kategori]];
         k.innerHTML = `<h2><img src="${esc(logo())}" alt="">UNDANGAN ${esc(info.nama_aplikasi || '')}</h2><div class="badan"><div><div class="q"></div><div class="kode">${esc(r.kode)}</div></div>
-        <table>${data.map(([j, v]) => `<tr><th>${j}</th><td>${esc(v || '-')}</td></tr>`).join('')}</table></div>`;
+        <table>${data.map(([j, v]) => `<tr><th>${j}</th><td>${esc(v || '-')}</td></tr>`).join('')}</table></div>${waktuHadir(jadwal[r.kode])}`;
         c.append(k);
         new QRCode(k.querySelector('.q'), { text: r.kode, width: 440, height: 440 });
       });
       setTimeout(() => print(), 300);
+    }
+
+    /* ---------- Jadwal gelombang ---------- */
+    async function hGelombang() {
+      $('#isi').innerHTML = `<h2>Jadwal Gelombang</h2><p class="muted">Isi jam kehadiran, simpan, lalu bagi peserta. Jadwal otomatis tercetak di kartu undangan.</p>
+        <form class="card" id="fGel"><div id="gel">Memuat...</div>
+        <p class="row"><button type="button" class="btn garis" id="bTambahGel">+ Tambah gelombang</button><button type="button" class="btn garis" id="bHapusGel">Hapus terakhir</button><button class="btn">Simpan jadwal</button></p></form>
+        <div class="card"><h3>Bagi peserta</h3><p class="muted">Peserta di wilayah Anda diurutkan per kecamatan, desa, lalu nama, kemudian diisikan sesuai kuota. Pembagian lama akan diganti.</p>
+        <button class="btn" id="bBagi">Bagi otomatis</button><p id="hBagi"></p></div>`;
+      const form = $('#fGel'), isi = $('#gel');
+      let tersimpan = '';
+      const baca = () => [...isi.querySelectorAll('.row')].map(r => ({ mulai: r.querySelector('[name=mulai]').value, selesai: r.querySelector('[name=selesai]').value, kuota: r.querySelector('[name=kuota]').value }));
+      const gambar = daftar => isi.innerHTML = daftar.map((g, i) => `<div class="row"><b style="width:120px">Gelombang ${romawi(i + 1)}</b>
+        <label>Jam mulai <input type="time" name="mulai" value="${esc(g.mulai)}" required></label><label>s/d jam <input type="time" name="selesai" value="${esc(g.selesai)}" required></label>
+        <label>Kuota <input type="number" name="kuota" min="0" value="${g.kuota || ''}" placeholder="tanpa batas"></label></div>`).join('');
+      const d = await api('gelombangDaftar');
+      if (!form.isConnected) return;
+      gambar(d.length ? d : [{ mulai: '', selesai: '', kuota: 0 }]);
+      tersimpan = JSON.stringify(baca());
+      $('#bTambahGel').onclick = () => { const x = baca(); if (x.length < 20) gambar([...x, { mulai: '', selesai: '' }]) };
+      $('#bHapusGel').onclick = () => gambar(baca().slice(0, -1));
+      form.onsubmit = e => { e.preventDefault(); sibuk(e.submitter, async () => { await api('gelombangSimpan', { daftar: baca() }); tersimpan = JSON.stringify(baca()); toast('Jadwal tersimpan.') }) };
+      $('#bBagi').onclick = e => sibuk(e.target, async () => {
+        if (JSON.stringify(baca()) !== tersimpan) throw new Error('Simpan jadwal terlebih dahulu.');
+        if (!confirm('Bagi ulang semua peserta ke gelombang? Kartu yang sudah dicetak bisa berubah jadwalnya.')) return;
+        const h = await api('gelombangBagi');
+        $('#hBagi').textContent = h.jumlah.map((n, i) => `Gelombang ${romawi(i + 1)}: ${n} orang`).join(' · ') + (h.sisa ? ` · Belum kebagian: ${h.sisa} orang (tambah kuota atau gelombang)` : '');
+      });
     }
 
     /* ---------- Check-in, bantuan, cari ---------- */
@@ -875,14 +947,50 @@
       const aksi = el.querySelector('.aksi');
       el.scrollIntoView({ behavior: 'smooth' });
       if (!jenis) return;
-      if (jenis === 'checkin' && d.checkinAt) { aksi.innerHTML = '<b>Sudah check-in.</b>'; return }
+      if (jenis === 'checkin' && d.checkinAt) { aksi.innerHTML = '<b>Sudah check-in.</b>'; return tombolLanjut(el, d) }
       if (jenis === 'bantuan' && d.bantuanAt) { aksi.innerHTML = '<b>Bantuan sudah diterima. Jangan diserahkan lagi.</b>'; return }
       if (jenis === 'bantuan' && !d.checkinAt) { aksi.innerHTML = '<b>Belum check-in.</b> <a class="btn" href="#checkin">Ke Check-in</a>'; return }
       await formBukti(aksi, jenis === 'checkin', jenis === 'checkin' ? 'Konfirmasi Kehadiran' : 'Konfirmasi Penyerahan', async bukti => {
         const hasil = await api(jenis, { kode: d.kode, metode, ...bukti });
         toast(jenis === 'checkin' ? 'Check-in berhasil.' : 'Bantuan tercatat diserahkan.');
-        if (el.isConnected) { matikanKamera(); el.innerHTML = `<div class="card">${dataWarga(hasil)}</div>` }
+        if (!aksi.isConnected) return;
+        matikanKamera(); el.innerHTML = `<div class="card">${dataWarga(hasil)}</div>`;
+        if (location.hash === '#checkin') await tombolLanjut(el, hasil);
       });
+    }
+
+    /** Setelah check-in: pilih penyerahan berikutnya tanpa scan ulang. */
+    async function tombolLanjut(el, d) {
+      const kotak = document.createElement('div'); kotak.className = 'card';
+      kotak.textContent = 'Memeriksa hak penerima...';
+      el.append(kotak);
+      let status;
+      try { status = await api('manfaatWarga', { kode: d.kode }) }
+      catch (e) { kotak.textContent = e.message; return }
+      if (!kotak.isConnected) return;
+      const berhak = status.filter(s => s.berhak).map(s => ({ ...s, j: daftarJenis.find(j => j.id === s.id) })).filter(s => s.j);
+      kotak.innerHTML = `<h3>Lanjutkan penyerahan</h3>${berhak.length ? '' : '<p>Tidak ada bantuan untuk warga ini.</p>'}<div class="row"></div>`;
+      const area = document.createElement('div'); el.append(area);
+      for (const { j, selesai } of berhak) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn garis'; b.disabled = selesai;
+        b.innerHTML = `<i class="fa ${ikonJenis(j)}"></i> ${esc(j.nama)}${selesai ? ' (sudah)' : ''}`;
+        b.onclick = () => sibuk(b, async () => {
+          matikanKamera();
+          const wadah = document.createElement('div'); area.replaceChildren(wadah);
+          const beres = async baru => { if (wadah.isConnected) { el.innerHTML = `<div class="card">${dataWarga(baru)}</div>`; await tombolLanjut(el, baru) } };
+          if (j.id === 'bantuan') {
+            wadah.innerHTML = `<div class="card"><h3>${esc(labelJenis(j))}</h3><div></div></div>`;
+            await formBukti(wadah.querySelector('.card > div'), false, 'Konfirmasi Penyerahan', async bukti => {
+              const baru = await api('bantuan', { kode: d.kode, ...bukti });
+              toast(j.nama + ' tercatat diserahkan.'); matikanKamera(); await beres(baru);
+            });
+          } else {
+            const info = await api('manfaatCek', { jenis: j.id, q: d.kode });
+            if (wadah.isConnected) await tampilManfaat(wadah, info, j, beres);
+          }
+        });
+        kotak.querySelector('.row').append(b);
+      }
     }
     function cariLalu(kotak, hasil, jenis) {
       kotakCari(kotak, (q, btn) => sibuk(btn, async () => {
@@ -891,12 +999,13 @@
         catch (e) { hasil.innerHTML = ''; throw e }
       }));
     }
-    function duaTab(judul, ket, a, b) {
+    function duaTab(judul, ket, a, b, sembunyikanAktif) {
       $('#isi').innerHTML = `<h2>${judul}</h2><p class="muted">${ket}</p><div class="tabs"><button class="btn" id="t1">${a[0]}</button><button class="btn garis" id="t2">${b[0]}</button></div>
     <div class="card" id="kotak"></div><div id="hasil"></div>`;
       const pilih = n => {
         matikanKamera(); $('#hasil').innerHTML = '';
         $('#t1').className = 'btn' + (n === 1 ? '' : ' garis'); $('#t2').className = 'btn' + (n === 2 ? '' : ' garis');
+        if (sembunyikanAktif) { $('#t1').hidden = n === 1; $('#t2').hidden = n === 2 }
         (n === 1 ? a : b)[1]($('#kotak'), $('#hasil'));
       };
       $('#t1').onclick = () => pilih(1); $('#t2').onclick = () => pilih(2);
@@ -915,13 +1024,13 @@
             await formBukti(h.querySelector('.card > div'), true, 'Catat Tamu Khusus', async bukti => {
               const d = await api('tamuKhusus', { ...Object.fromEntries(new FormData(form)), ...bukti });
               toast('Tamu khusus tercatat hadir.');
-              if (h.isConnected) { matikanKamera(); form.reset(); h.innerHTML = `<div class="card">${dataWarga(d)}</div>` }
+              if (h.isConnected) { matikanKamera(); form.reset(); h.innerHTML = `<div class="card">${dataWarga(d)}</div>`; await tombolLanjut(h, d) }
             });
           };
-        }]);
+        }], true);
     }
     function hBantuan() {
-      duaTab('Distribusi Bantuan', 'Verifikasi warga, ambil foto serah terima, lalu konfirmasi.',
+      duaTab(esc(labelJenis(daftarJenis.find(j => j.id === 'bantuan'))), 'Verifikasi warga, ambil foto serah terima, lalu konfirmasi.',
         ['<i class="fa fa-qrcode"></i> Metode Utama: Via NIK / QR Code', (k, h) => cariLalu(k, h, 'bantuan')],
         ['<i class="fa fa-camera"></i> Alternatif: Pencocokan Foto Wajah (Visual)', (k, h) => {
           k.innerHTML = `<p class="muted">Cari nama atau desa, lalu cocokkan wajah warga dengan foto saat check-in.</p>
@@ -950,51 +1059,87 @@
       cariLalu($('#kotak'), $('#hasil'), '');
     }
 
-    /* ---------- Distribusi kacamata & khitan gratis ---------- */
-    function hManfaat(jenis, nama) {
-      const khitan = jenis === 'khitan';
-      const judul = khitan ? 'Penerima Manfaat Khitan Gratis' : 'Distribusi ' + nama;
-      const selesai = khitan ? 'Sudah dilayani' : 'Sudah diserahkan';
-      const sudah = khitan ? 'Peserta sudah tercatat dilayani. Jangan dicatat dua kali.' : nama + ' sudah diterima. Jangan diserahkan lagi.';
-      const petunjuk = khitan ? 'Verifikasi peserta, ambil foto peserta bersama orang tua/wali (jangan memotret tindakan), lalu konfirmasi.' : 'Verifikasi penerima manfaat, cocokkan wajah, ambil foto serah terima, lalu konfirmasi.';
-      $('#isi').innerHTML = `<h2>${judul}</h2><p class="muted">${petunjuk}</p>
+    /* ---------- Distribusi per jenis manfaat ---------- */
+    const statusManfaat = (d, j) => {
+      const layanan = j.tipe === 'layanan', nama = esc(j.nama);
+      return `<p><span class="badge ${d.diterimaAt ? 'ok' : ''}">${d.diterimaAt ? (layanan ? 'Dilayani ' : nama + ' diterima ') + esc(jam(d.diterimaAt)) : (layanan ? 'Belum dilayani' : 'Belum menerima ' + nama)}</span></p>`;
+    };
+    async function tampilManfaat(el, d, j, setelah) {
+      const layanan = j.tipe === 'layanan', nama = esc(j.nama);
+      el.innerHTML = `<div class="card">${dataWarga(d)}${statusManfaat(d, j)}<img class="pratinjau" hidden alt="Foto saat check-in"><div class="aksi"></div></div>`;
+      const aksi = el.querySelector('.aksi'), img = el.querySelector('img');
+      el.scrollIntoView({ behavior: 'smooth' });
+      if (!d.berhak) { aksi.innerHTML = `<b>Bukan penerima ${nama}.</b>`; return }
+      if (d.diterimaAt) { aksi.innerHTML = `<b>${layanan ? 'Peserta sudah tercatat dilayani. Jangan dicatat dua kali.' : nama + ' sudah diterima. Jangan diserahkan lagi.'}</b>`; return }
+      if (!d.checkinAt) { aksi.innerHTML = '<b>Belum check-in.</b> <a class="btn" href="#checkin">Ke Check-in</a>'; return }
+      api('foto', { kode: d.kode }).then(src => { if (src) { img.src = src; img.hidden = false } }).catch(() => { });
+      await formBukti(aksi, false, layanan ? 'Konfirmasi Pelayanan ' + nama : 'Konfirmasi Penyerahan ' + nama, async bukti => {
+        const baru = await api('manfaatSimpan', { jenis: j.id, kode: d.kode, ...bukti });
+        toast(j.nama + (layanan ? ': pelayanan tercatat.' : ' tercatat diserahkan.'));
+        if (aksi.isConnected) { matikanKamera(); el.innerHTML = `<div class="card">${dataWarga(baru)}${statusManfaat(baru, j)}</div>` }
+        if (setelah) await setelah(baru);
+      });
+    }
+    function hManfaat(j) {
+      const layanan = j.tipe === 'layanan';
+      const petunjuk = j.id === 'khitan' ? 'Verifikasi peserta, ambil foto peserta bersama orang tua/wali (jangan memotret tindakan), lalu konfirmasi.' : 'Verifikasi penerima manfaat, cocokkan wajah, ambil foto bukti, lalu konfirmasi.';
+      $('#isi').innerHTML = `<h2>${esc(labelJenis(j))}</h2><p class="muted">${petunjuk}</p>
       <p><span class="badge" id="mStat">Memuat jumlah...</span></p><div class="card" id="kotak"></div><div id="hasil"></div>`;
       const hasil = $('#hasil'), label = $('#mStat');
       let giliran = 0;
       const hitung = async () => {
-        const s = await api('manfaatStats', { jenis });
-        label.textContent = `Penerima ${s.berhak} · ${selesai} ${s.terima} · Sisa ${s.sisa}`;
+        const s = await api('manfaatStats', { jenis: j.id });
+        label.textContent = `Penerima ${s.berhak} · ${layanan ? 'Sudah dilayani' : 'Sudah diserahkan'} ${s.terima} · Sisa ${s.sisa}`;
       };
-      const status = d => `<p><span class="badge ${d.diterimaAt ? 'ok' : ''}">${d.diterimaAt ? (khitan ? 'Dilayani ' : nama + ' diterima ') + esc(jam(d.diterimaAt)) : (khitan ? 'Belum dilayani' : 'Belum menerima ' + nama)}</span></p>`;
-      async function tampil(d, no) {
-        hasil.innerHTML = `<div class="card">${dataWarga(d)}${status(d)}<img class="pratinjau" hidden alt="Foto saat check-in"><div class="aksi"></div></div>`;
-        const aksi = hasil.querySelector('.aksi'), img = hasil.querySelector('img');
-        hasil.scrollIntoView({ behavior: 'smooth' });
-        if (!d.berhak) { aksi.innerHTML = `<b>Bukan penerima ${nama}.</b>`; return }
-        if (d.diterimaAt) { aksi.innerHTML = `<b>${sudah}</b>`; return }
-        if (!d.checkinAt) { aksi.innerHTML = '<b>Belum check-in.</b> <a class="btn" href="#checkin">Ke Check-in</a>'; return }
-        api('foto', { kode: d.kode }).then(src => { if (src) { img.src = src; img.hidden = false } }).catch(() => { });
-        await formBukti(aksi, false, khitan ? 'Konfirmasi Pelayanan Khitan' : 'Konfirmasi Penyerahan ' + nama, async bukti => {
-          const baru = await api('manfaatSimpan', { jenis, kode: d.kode, ...bukti });
-          toast(khitan ? 'Pelayanan khitan tercatat.' : nama + ' tercatat diserahkan.');
-          if (no === giliran && hasil.isConnected) { matikanKamera(); hasil.innerHTML = `<div class="card">${dataWarga(baru)}${status(baru)}</div>` }
-          if (label.isConnected) hitung().catch(() => { });
-        });
-      }
       kotakCari($('#kotak'), (q, btn) => sibuk(btn, async () => {
         const no = ++giliran;
         hasil.innerHTML = '<p>Memeriksa...</p>';
         try {
-          const d = await api('manfaatCek', { jenis, q });
-          if (no === giliran && hasil.isConnected) await tampil(d, no);
+          const d = await api('manfaatCek', { jenis: j.id, q });
+          if (no === giliran && hasil.isConnected) await tampilManfaat(hasil, d, j, async () => { if (label.isConnected) await hitung() });
         } catch (e) { if (no === giliran) hasil.innerHTML = ''; throw e }
       }));
       return hitung();
     }
 
+    /* ---------- Admin: jenis bantuan ---------- */
+    function hJenis() {
+      const form = j => `<form class="card" data-id="${esc(j.id || '')}"><h3>${j.id ? esc(j.nama) : 'Tambah jenis baru'}</h3><div class="grid">
+        <div><label>Nama</label><input name="nama" maxlength="40" required value="${esc(j.nama || '')}"></div>
+        ${j.id === 'bantuan' ? '' : `<div><label>Kata kunci di kolom kategori</label><input name="kata" placeholder="contoh: sembako, beras" value="${esc(j.kata || '')}"></div>
+        <div><label>Bentuk</label><select name="tipe"><option value="serah">Penyerahan barang</option><option value="layanan" ${j.tipe === 'layanan' ? 'selected' : ''}>Pelayanan</option></select></div>`}</div>
+        <p><label><input type="checkbox" name="aktif" style="width:auto" ${j.aktif !== false ? 'checked' : ''}> Tampilkan di menu</label></p>
+        <button class="btn">${j.id ? 'Simpan' : 'Tambah'}</button></form>`;
+      $('#isi').innerHTML = `<h2>Jenis Bantuan</h2><p class="muted">Ubah nama, sembunyikan, atau tambah menu penyerahan. Penerima ditentukan dari kata kunci pada kategori, atau isian YA saat impor.</p>
+        ${daftarJenis.map(form).join('')}${form({})}
+        <form class="card" id="fLap"><h3>Laporan penerimaan</h3><label>Link Spreadsheet laporan</label><input name="link" type="url" placeholder="https://docs.google.com/spreadsheets/d/...">
+          <p class="row"><button class="btn">Simpan link</button><button type="button" class="btn garis" id="bLengkapi">Lengkapi laporan</button><span id="ketLap" class="muted"></span></p></form>`;
+      const fLap = $('#fLap'), ket = $('#ketLap');
+      api('laporanInfo').then(d => { if (fLap.isConnected) fLap.link.value = d.link }).catch(e => toast(e.message, true));
+      fLap.onsubmit = e => { e.preventDefault(); sibuk(e.submitter, async () => { await api('laporanAtur', { link: fLap.link.value.trim() }); toast('Link laporan tersimpan.') }) };
+      $('#bLengkapi').onclick = e => sibuk(e.target, async () => {
+        let n = 0, sebelum = '';
+        for (;;) {
+          const list = await api('laporanTertunda');
+          if (!list.length || !fLap.isConnected) break;
+          const kunci = JSON.stringify(list);
+          if (kunci === sebelum) throw new Error('Sebagian data tidak bisa ditulis.');
+          sebelum = kunci;
+          for (const p of list) { if (!fLap.isConnected) return; await catatLaporan(p); ket.textContent = `${++n} data ditambahkan...` }
+        }
+        ket.textContent = `Selesai, ${n} data ditambahkan.`;
+      });
+      document.querySelectorAll('#isi form[data-id]').forEach(f => f.onsubmit = e => {
+        e.preventDefault(); sibuk(e.submitter, async () => {
+          daftarJenis = await api('jenisSimpan', { id: f.dataset.id, nama: f.nama.value.trim(), kata: f.kata?.value || '', tipe: f.tipe?.value || 'serah', aktif: f.aktif.checked });
+          toast('Tersimpan.'); render();
+        });
+      });
+    }
+
     /* ---------- Admin: data basis sasaran ---------- */
     const KOLOM = ['nik', 'nama', 'desa', 'kecamatan', 'kategori'];
-    const KOLOM_IMPOR = [...KOLOM, 'kacamata', 'khitan'];
+    const kolomImpor = () => [...KOLOM, ...manfaat().map(j => j.id)];
 
     /** Baca tempelan Excel (tab) atau CSV (koma / titik koma, boleh berkutip). */
     function bacaTabel(teks) {
@@ -1018,7 +1163,7 @@
       const isi = rows.filter(r => r.some(x => x.trim()));
       if (isi[0]?.[0].trim().toLowerCase() === 'nik') isi.shift();
       return isi.map(r => {
-        const o = Object.fromEntries(KOLOM_IMPOR.map((k, j) => [k, (r[j] || '').trim()]));
+        const o = Object.fromEntries(kolomImpor().map((k, j) => [k, (r[j] || '').trim()]));
         o.nik = o.nik.replace(/^=?"?'?|"$/g, '').replace(/\s/g, '');
         return o;
       });
@@ -1039,14 +1184,14 @@
     function hSasaran() {
       $('#isi').innerHTML = `<h2>Data Basis Sasaran</h2><p class="muted">Tambahkan penerima bantuan. Kode undangan dan QR dibuat otomatis, NIK ganda dilewati.</p>
         <div class="card"><h3>Impor banyak data</h3>
-          <p>Salin dari Excel lalu tempel, atau pilih file CSV. Urutan kolom: <b>nik, nama, desa, kecamatan, kategori, kacamata, khitan</b>. Isi <b>YA</b> pada kacamata/khitan untuk penerimanya. Kolom NIK di Excel harus berformat <b>Text</b>.</p>
+          <p>Salin dari Excel lalu tempel, atau pilih file CSV. Urutan kolom: <b>${esc(kolomImpor().join(', '))}</b>. Isi <b>YA</b> pada kolom jenis bantuan untuk penerimanya. Kolom NIK di Excel harus berformat <b>Text</b>.</p>
           <div class="row"><button class="btn garis" id="bTemplat">Unduh templat</button><input type="file" id="fCsv" accept=".csv,.txt" style="width:auto"></div>
           <textarea id="tData" rows="8" style="width:100%;margin:12px 0;padding:10px;font:13px monospace" placeholder="3509000000000001&#9;Nama Warga&#9;Lampeji&#9;Mumbulsari&#9;Bantuan Penerima manfaat Kacamata"></textarea>
           <button class="btn" id="bImpor">Generate Data Sasaran</button></div>
         <div class="card"><h3>Tambah satu data</h3><form id="fSatu" class="grid">
           <input name="nik" placeholder="NIK 16 digit" pattern="\\d{16}" inputmode="numeric" required><input name="nama" placeholder="Nama" required>
           <input name="desa" placeholder="Desa" required><input name="kecamatan" placeholder="Kecamatan" required><input name="kategori" placeholder="Kategori">
-          <label><input type="checkbox" name="kacamata" value="YA" style="width:auto"> Penerima kacamata</label><label><input type="checkbox" name="khitan" value="YA" style="width:auto"> Penerima khitan gratis</label>
+          ${manfaat().map(j => `<label><input type="checkbox" name="${esc(j.id)}" value="YA" style="width:auto"> Penerima ${esc(j.nama)}</label>`).join('')}
           <button class="btn">Tambah</button></form></div>
         <div id="hImpor"></div>
         <div class="card"><h3>Unduh data sasaran</h3><div class="row"><input id="eKec" placeholder="Kecamatan (kosong = semua)" style="width:auto">
@@ -1079,7 +1224,7 @@
         return !gagal && masuk.length > 0;
       }
 
-      $('#bTemplat').onclick = () => unduhCsv('templat-sasaran.csv', [KOLOM_IMPOR]);
+      $('#bTemplat').onclick = () => unduhCsv('templat-sasaran.csv', [kolomImpor()]);
       $('#fCsv').onchange = async e => { if (e.target.files[0]) $('#tData').value = await e.target.files[0].text() };
       $('#bImpor').onclick = e => sibuk(e.target, async () => {
         const data = bacaTabel($('#tData').value);
@@ -1101,10 +1246,15 @@
       matikanKamera();
       const hal = location.hash.slice(1);
       if (hal === 'login' && !sesi) return halamanLogin();
-      const halaman = { dashboard: hDashboard, data: hData, cari: hCari, checkin: hCheckin, bantuan: hBantuan,
-        kacamata: () => hManfaat('kacamata', 'Kacamata'), khitan: () => hManfaat('khitan', 'Khitan Gratis') };
-      if (sesi?.user.role === 'admin') halaman.sasaran = hSasaran;
       if (!sesi || hal === 'publik') return halamanPublik();
+      if (segarkan === true) daftarJenis = null;
+      if (!daftarJenis) {
+        $('#root').innerHTML = '<div class="wrap">Memuat...</div>';
+        return void muatJenis().then(() => render(segarkan));
+      }
+      const halaman = { dashboard: hDashboard, data: hData, cari: hCari, checkin: hCheckin, gelombang: hGelombang };
+      for (const j of daftarJenis) if (j.aktif) halaman[j.id] = j.id === 'bantuan' ? hBantuan : () => hManfaat(j);
+      if (sesi.user.role === 'admin') Object.assign(halaman, { sasaran: hSasaran, jenis: hJenis });
       const h = halaman[hal] ? hal : 'dashboard';
       kerangka(h);
       Promise.resolve(halaman[h](segarkan === true)).catch(e => toast(e.message, true));
@@ -1118,7 +1268,7 @@
         return;
       }
       render();
-      try { info = await api('info'); document.title = info.nama_aplikasi || document.title; if (!location.hash.match(/checkin|bantuan|kacamata|khitan/)) render() } catch (e) { toast(e.message, true) }
+      try { info = await api('info'); document.title = info.nama_aplikasi || document.title; if (!location.hash.match(/checkin|bantuan|kacamata|khitan|#m_/)) render() } catch (e) { toast(e.message, true) }
       if (sesi && !$('#izin')) modalIzin();
     })();
   </script>

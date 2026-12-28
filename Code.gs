@@ -18,7 +18,7 @@ function onOpen() {
     .addItem('1. Setup awal', 'setup')
     .addItem('2. Proses pengguna / reset password', 'prosesPengguna')
     .addItem('3. Buat kode undangan yang kosong', 'buatKodeKosong')
-    .addItem('4. Tambah kolom kacamata & khitan', 'setupManfaat')
+    .addItem('4. Tambah kolom manfaat', 'setupManfaat')
     .addToUi();
 }
 
@@ -138,7 +138,10 @@ function route_(req) {
     bantuan: apiBantuan, kandidat: apiKandidat, foto: apiFoto, tamuKhusus: apiTamuKhusus,
     impor: apiImpor, ekspor: apiEkspor,
     manfaatCek: apiManfaatCek, manfaatSimpan: apiManfaatSimpan, manfaatStats: apiManfaatStats,
-    daftarFilter: apiDaftarFilter
+    daftarFilter: apiDaftarFilter,
+    jenisDaftar: apiJenisDaftar, jenisSimpan: apiJenisSimpan, manfaatWarga: apiManfaatWarga,
+    laporanInfo: apiLaporanInfo, laporanAtur: apiLaporanAtur, laporanTertunda: apiLaporanTertunda, laporanTulis: apiLaporanTulis,
+    gelombangDaftar: apiGelombangDaftar, gelombangSimpan: apiGelombangSimpan, gelombangBagi: apiGelombangBagi, gelombangPeserta: apiGelombangPeserta
   };
   if (publik.hasOwnProperty(req.action)) return publik[req.action](req);
   if (privat.hasOwnProperty(req.action)) return privat[req.action](req, userDariToken_(req.token));

@@ -6,7 +6,7 @@ function wajibAdmin_(user) {
   if (user.role !== 'admin') throw galat_('Fitur ini khusus admin.');
 }
 
-/** Terima maksimal 500 baris {nik, nama, desa, kecamatan, kategori, kacamata, khitan}. NIK ganda dilewati. */
+/** Terima maksimal 500 baris {nik, nama, desa, kecamatan, kategori, lalu satu isian per jenis manfaat}. NIK ganda dilewati. */
 function apiImpor(req, user) {
   wajibAdmin_(user);
   const data = req.baris;
@@ -27,6 +27,7 @@ function apiImpor(req, user) {
 
     const kolom = kolomUnd_(sh);
     const masuk = [], dilewati = [], nilai = [];
+    const manfaat = idManfaat_();
     data.forEach(function (d, i) {
       const nik = String(d.nik || '').trim();
       const nama = aman_(d.nama), desa = aman_(d.desa), kec = aman_(d.kecamatan), kategori = aman_(d.kategori);
@@ -44,7 +45,7 @@ function apiImpor(req, user) {
 
       const baris = [kode, nik, nama, desa, kec, kategori];
       while (baris.length < sh.getLastColumn()) baris.push('');
-      Object.keys(MANFAAT).forEach(function (j) { if (ya_(d[j])) baris[kolom[j + '_hak']] = 'YA'; });
+      manfaat.forEach(function (j) { if (ya_(d[j])) baris[kolom[j + '_hak']] = 'YA'; });
       nilai.push(baris);
       masuk.push({ kode: kode, nik: nik, nama: nama, desa: desa, kecamatan: kec, kategori: kategori });
     });
