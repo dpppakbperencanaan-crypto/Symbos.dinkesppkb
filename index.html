@@ -330,6 +330,17 @@
       white-space: nowrap
     }
 
+    .tLap th,
+    .tLap td {
+      white-space: normal;
+      vertical-align: middle
+    }
+
+    .tLap .ttd {
+      width: 90px;
+      height: 90px
+    }
+
     video,
     .pratinjau {
       width: 100%;
@@ -493,6 +504,51 @@
 
       #cetak {
         display: block !important
+      }
+
+      .kop {
+        display: flex;
+        gap: 6mm;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        border-bottom: 2px solid #000;
+        padding-bottom: 3mm
+      }
+
+      .kop img {
+        height: 22mm
+      }
+
+      .kop h2 {
+        color: #000;
+        margin: 0
+      }
+
+      #cetak .tLap {
+        font-size: 10pt
+      }
+
+      #cetak .tLap th,
+      #cetak .tLap td {
+        border: 1px solid #000;
+        padding: 1.5mm
+      }
+
+      #cetak .tLap tr {
+        break-inside: avoid
+      }
+
+      #cetak .tLap .ttd {
+        width: 22mm;
+        height: 22mm
+      }
+
+      .pengesahan {
+        width: 70mm;
+        margin: 10mm 0 0 auto;
+        text-align: center;
+        break-inside: avoid
       }
 
       .kartu {
@@ -808,7 +864,7 @@
 
     /* ---------- Kerangka petugas ---------- */
     const MENU = [['Dashboard Utama', [['dashboard', 'fa-chart-line', 'Dashboard'], ['data', 'fa-list', 'Data Undangan']]],
-    ['Pelayanan', [['cari', 'fa-magnifying-glass', 'Cari Undangan'], ['checkin', 'fa-id-badge', 'Check-in Kehadiran'], ['gelombang', 'fa-clock', 'Jadwal Gelombang']]]];
+    ['Pelayanan', [['cari', 'fa-magnifying-glass', 'Cari Undangan'], ['checkin', 'fa-id-badge', 'Check-in Kehadiran'], ['gelombang', 'fa-clock', 'Jadwal Gelombang'], ['laporan', 'fa-file-signature', 'Laporan Penerimaan']]]];
     function kerangka(hal) {
       const u = sesi.user;
       const menu = [MENU[0], ['Pelayanan', [...MENU[1][1], ...daftarJenis.filter(j => j.aktif).map(j => [j.id, ikonJenis(j), esc(labelJenis(j))])]]];
@@ -895,6 +951,44 @@
         new QRCode(k.querySelector('.q'), { text: r.kode, width: 440, height: 440 });
       });
       setTimeout(() => print(), 300);
+    }
+
+    /* ---------- Laporan penerimaan ---------- */
+    function hLaporan() {
+      $('#isi').innerHTML = `<h2>Laporan Penerimaan</h2><p class="muted">Daftar penerima beserta barcode tanda terima berisi nama dan NIK.</p>
+        <form class="card grid" id="fLp">
+          <div><label>Jenis</label><select name="jenis"><option value="">Semua jenis</option>${daftarJenis.map(j => `<option value="${esc(j.id)}">${esc(j.nama)}</option>`).join('')}</select></div>
+          <div><label>Kecamatan</label><input name="kecamatan" placeholder="Semua"></div>
+          <div><label>Dari tanggal</label><input type="date" name="dari"></div><div><label>Sampai tanggal</label><input type="date" name="sampai"></div>
+          <div><label>&nbsp;</label><button class="btn">Tampilkan</button></div></form>
+        <div class="card" id="hLp">Memuat...</div>`;
+      const form = $('#fLp'), hasil = $('#hLp');
+      let minta = 0;
+      async function muat() {
+        const no = ++minta, f = Object.fromEntries(new FormData(form));
+        const data = await api('laporanData', f);
+        if (no !== minta || !hasil.isConnected) return;
+        const baris = data.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(jam(r.at))}</td><td>${esc(r.jenis)}</td><td>${esc(r.nama)}<br>${esc(r.nik)}</td>
+          <td>${esc(r.desa)}<br>${esc(r.kecamatan)}</td><td><img class="ttd" src="${barcodeTtd(r.nama, r.nik)}" alt="TTD ${esc(r.nama)}"></td></tr>`).join('');
+        const tabel = `<table class="tLap"><thead><tr><th>No</th><th>Waktu</th><th>Jenis</th><th>Nama / NIK</th><th>Desa / Kecamatan</th><th>TTD Barcode</th></tr></thead><tbody>${baris}</tbody></table>`;
+        hasil.innerHTML = `<div class="row" style="justify-content:space-between"><b>${data.length.toLocaleString('id-ID')} penerimaan</b>
+          <div class="row"><button class="btn" id="bCetakLp"><i class="fa fa-print"></i> Cetak / Simpan PDF</button><button class="btn garis" id="bCsvLp">Unduh CSV</button></div></div>
+          <div class="tabel">${data.length ? tabel : '<p>Belum ada penerimaan pada pilihan ini.</p>'}</div>`;
+        $('#bCsvLp').disabled = $('#bCetakLp').disabled = !data.length;
+        $('#bCsvLp').onclick = () => unduhCsv('laporan-penerimaan.csv', [['No', 'Waktu', 'Jenis', 'Nama', 'NIK', 'Desa', 'Kecamatan', 'Petugas'],
+          ...data.map((r, i) => [i + 1, jam(r.at), r.jenis, r.nama, r.nik, r.desa, r.kecamatan, r.oleh])]);
+        $('#bCetakLp').onclick = async e => sibuk(e.currentTarget, async () => {
+          const pilih = form.jenis.options[form.jenis.selectedIndex].text;
+          const periode = f.dari || f.sampai ? `${f.dari || 'awal'} s/d ${f.sampai || 'sekarang'}` : 'Semua tanggal';
+          $('#cetak').innerHTML = `<div class="kop"><img src="${esc(logo())}" alt=""><div>${esc(info.instansi || '')}<h2>DAFTAR PENERIMAAN BANTUAN</h2>${esc(info.nama_aplikasi || '')}</div></div>
+            <p>Jenis: ${esc(pilih)} · Kecamatan: ${esc(f.kecamatan || (semuaWilayah(sesi.user) ? 'Semua' : sesi.user.kecamatan))} · Periode: ${esc(periode)} · Jumlah: ${data.length}</p>${tabel}
+            <div class="pengesahan">Mengetahui,<br><br><br><br>( ........................................ )</div>`;
+          await Promise.all([...document.querySelectorAll('#cetak img')].map(i => i.decode().catch(() => { })));
+          print();
+        });
+      }
+      form.onsubmit = e => { e.preventDefault(); sibuk(e.submitter, muat) };
+      return muat();
     }
 
     /* ---------- Jadwal gelombang ---------- */
@@ -1252,7 +1346,7 @@
         $('#root').innerHTML = '<div class="wrap">Memuat...</div>';
         return void muatJenis().then(() => render(segarkan));
       }
-      const halaman = { dashboard: hDashboard, data: hData, cari: hCari, checkin: hCheckin, gelombang: hGelombang };
+      const halaman = { dashboard: hDashboard, data: hData, cari: hCari, checkin: hCheckin, gelombang: hGelombang, laporan: hLaporan };
       for (const j of daftarJenis) if (j.aktif) halaman[j.id] = j.id === 'bantuan' ? hBantuan : () => hManfaat(j);
       if (sesi.user.role === 'admin') Object.assign(halaman, { sasaran: hSasaran, jenis: hJenis });
       const h = halaman[hal] ? hal : 'dashboard';

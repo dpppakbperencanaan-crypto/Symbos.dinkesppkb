@@ -140,7 +140,7 @@ function route_(req) {
     manfaatCek: apiManfaatCek, manfaatSimpan: apiManfaatSimpan, manfaatStats: apiManfaatStats,
     daftarFilter: apiDaftarFilter,
     jenisDaftar: apiJenisDaftar, jenisSimpan: apiJenisSimpan, manfaatWarga: apiManfaatWarga,
-    laporanInfo: apiLaporanInfo, laporanAtur: apiLaporanAtur, laporanTertunda: apiLaporanTertunda, laporanTulis: apiLaporanTulis,
+    laporanInfo: apiLaporanInfo, laporanAtur: apiLaporanAtur, laporanTertunda: apiLaporanTertunda, laporanTulis: apiLaporanTulis, laporanData: apiLaporanData,
     gelombangDaftar: apiGelombangDaftar, gelombangSimpan: apiGelombangSimpan, gelombangBagi: apiGelombangBagi, gelombangPeserta: apiGelombangPeserta
   };
   if (publik.hasOwnProperty(req.action)) return publik[req.action](req);

@@ -112,3 +112,16 @@ function apiLaporanTulis(req, user) {
     lock.releaseLock();
   }
 }
+
+/** Data untuk menu "Laporan Penerimaan" di aplikasi, sesuai wilayah petugas. */
+function apiLaporanData(req, user) {
+  return daftarPenerimaan_().filter(function (p) {
+    const tgl = Utilities.formatDate(p.at, 'Asia/Jakarta', 'yyyy-MM-dd');
+    return dalamWilayah_(p, user, req.kecamatan) &&
+      (!req.jenis || p.jenis === req.jenis) &&
+      (!req.dari || tgl >= req.dari) && (!req.sampai || tgl <= req.sampai);
+  }).sort(function (a, b) { return a.at - b.at; }).map(function (p) {
+    return { jenis: p.namaJenis, at: p.at.toISOString(), nama: p.nama, nik: p.nik,
+      desa: p.desa, kecamatan: p.kecamatan, oleh: p.oleh };
+  });
+}
