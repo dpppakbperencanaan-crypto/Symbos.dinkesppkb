@@ -208,6 +208,7 @@ function apiManfaatSimpan(req, user) {
     SpreadsheetApp.flush();
     log_(user.email, jenis, d.kode, '');
     d.diterimaAt = sekarang.toISOString();
+    d.terimaAt = d.terimaAt || d.diterimaAt;
     return d;
   } finally {
     lock.releaseLock();
@@ -249,7 +250,7 @@ function apiDaftarFilter(req, user) {
     if (req.kategori && kunci(o.kategori) !== kunci(req.kategori)) return false;
     if (req.status === 'hadir' && !o.checkinAt) return false;
     if (req.status === 'belum' && o.checkinAt) return false;
-    if (req.status === 'terima' && !o.bantuanAt) return false;
+    if (req.status === 'terima' && !o.terimaAt) return false;
     return !q || kunci(o.nama + ' ' + o.nik + ' ' + o.kode).indexOf(q) >= 0;
   });
 

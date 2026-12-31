@@ -944,7 +944,7 @@
       <button class="btn garis" id="bCetak"><i class="fa fa-print"></i> Cetak kartu QR halaman ini</button></div>
       <div class="tabel"><table><tr><th>No</th><th>Nama</th><th>NIK</th><th>Desa</th><th>Kecamatan</th><th>Kode</th><th>Hadir</th><th>Bantuan</th></tr>
       ${baris.map((r, i) => `<tr><td>${awal + i + 1}</td><td>${esc(r.nama)}${r.tamuKhusus ? ' <span class="badge">Tamu khusus</span>' : ''}</td><td>${esc(r.nik)}</td><td>${esc(r.desa)}</td><td>${esc(r.kecamatan)}</td><td>${esc(r.kode)}</td>
-      <td>${esc(jam(r.checkinAt))}</td><td>${esc(jam(r.bantuanAt))}</td></tr>`).join('')}</table></div>
+      <td>${esc(jam(r.checkinAt))}</td><td>${esc(jam(r.terimaAt || r.bantuanAt))}</td></tr>`).join('')}</table></div>
       <div class="row"><button class="btn garis" id="bSblm" ${d.halaman <= 1 ? 'disabled' : ''}>←</button>Halaman ${d.halaman} / ${d.jumlahHalaman}<button class="btn garis" id="bLanjut" ${d.halaman >= d.jumlahHalaman ? 'disabled' : ''}>→</button></div>`;
         $('#bSblm').onclick = e => { f.halaman--; sibuk(e.target, muat) };
         $('#bLanjut').onclick = e => { f.halaman++; sibuk(e.target, muat) };
@@ -1044,7 +1044,7 @@
     /* ---------- Check-in, bantuan, cari ---------- */
     const dataWarga = d => `<h3>${esc(d.nama)}</h3><div>NIK ${esc(d.nik)}<br>${esc(d.desa)}, Kec. ${esc(d.kecamatan)}<br>${esc(d.kategori)} · ${esc(d.kode)}</div>
   <p><span class="badge ${d.checkinAt ? 'ok' : ''}">${d.checkinAt ? 'Hadir ' + esc(jam(d.checkinAt)) : 'Belum check-in'}</span>
-  <span class="badge ${d.bantuanAt ? 'ok' : ''}">${d.bantuanAt ? 'Diterima ' + esc(jam(d.bantuanAt)) : 'Belum menerima bantuan'}</span></p>`;
+  <span class="badge ${d.terimaAt || d.bantuanAt ? 'ok' : ''}">${d.terimaAt || d.bantuanAt ? 'Diterima ' + esc(jam(d.terimaAt || d.bantuanAt)) : 'Belum menerima bantuan'}</span></p>`;
 
     /** Form foto + GPS lalu simpan. Dipakai check-in, bantuan, dan tamu khusus. */
     async function formBukti(el, depan, label, kirim) {

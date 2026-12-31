@@ -31,11 +31,25 @@ function dalamWilayah_(o, user, pilihan) {
   return !pilihan || samaKec_(o.kecamatan, pilihan);
 }
 
+/** Waktu penerimaan pertama tiap warga, dari SEMUA jenis bantuan: { kode: iso }. */
+let TERIMA_; // dibaca sekali per eksekusi
+function petaTerima_() {
+  if (TERIMA_) return TERIMA_;
+  TERIMA_ = {};
+  daftarPenerimaan_().forEach(function (p) {
+    if (isNaN(p.at)) return;
+    const iso = p.at.toISOString();
+    if (!TERIMA_[p.kode] || iso < TERIMA_[p.kode]) TERIMA_[p.kode] = iso;
+  });
+  return TERIMA_;
+}
+
 function ringkas_(o) {
   return {
     kode: o.kode, nik: o.nik, nama: o.nama, desa: o.desa, kecamatan: o.kecamatan,
     kategori: o.kategori, tamuKhusus: o.tamu_khusus === 'YA',
-    checkinAt: o.checkin_at, bantuanAt: o.bantuan_at, adaFoto: !!o.checkin_foto
+    checkinAt: o.checkin_at, bantuanAt: o.bantuan_at, adaFoto: !!o.checkin_foto,
+    terimaAt: o.bantuan_at || petaTerima_()[o.kode] || ''
   };
 }
 
@@ -81,7 +95,7 @@ function apiCekUndangan(req) {
   return {
     nama: o.nama.split(' ').map(function (s) { return s.slice(0, 2) + '***'; }).join(' '),
     desa: o.desa, kecamatan: o.kecamatan,
-    hadir: !!o.checkin_at, terima: !!o.bantuan_at
+    hadir: !!o.checkin_at, terima: !!(o.bantuan_at || petaTerima_()[o.kode])
   };
 }
 
@@ -97,7 +111,7 @@ function apiStats(req, user) {
     if (!dalamWilayah_(o, user) || !(o.nik || o.nama)) return;
     s.total++;
     if (o.checkin_at) s.hadir++;
-    if (o.bantuan_at) s.terima++;
+    if (o.bantuan_at || petaTerima_()[o.kode]) s.terima++;
   });
   s.belum = s.total - s.hadir;
   cache.put(kunci, JSON.stringify(s), 20);
