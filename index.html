@@ -764,6 +764,7 @@
       const giliran = urutan;
       wadah.innerHTML = `<video autoplay playsinline muted></video><img class="pratinjau" hidden alt="Foto bukti">
     <div class="row"><button class="btn biru" type="button" data-a="jepret"><i class="fa fa-camera"></i> Ambil Foto</button>
+    ${depan ? '' : '<label class="btn garis" style="margin:0"><i class="fa fa-upload"></i> Upload Foto<input type="file" accept="image/*" data-a="unggah" hidden></label>'}
     <button class="btn garis" type="button" data-a="balik">Ganti Kamera</button></div>`;
       const v = wadah.querySelector('video'), img = wadah.querySelector('img'), jepret = wadah.querySelector('[data-a=jepret]');
       let foto = '', mode = depan ? 'user' : 'environment';
@@ -783,8 +784,27 @@
         foto = c.toDataURL('image/jpeg', .7);
         img.src = foto; img.hidden = false; v.hidden = true; jepret.textContent = 'Ulangi Foto';
       };
+      // unggah foto dari galeri (hanya penyerahan bantuan): diperkecil & diubah ke JPEG seperti hasil kamera
+      const unggah = wadah.querySelector('[data-a=unggah]');
+      if (unggah) unggah.onchange = async () => {
+        const file = unggah.files[0];
+        unggah.value = '';
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        try {
+          const g = new Image(); g.src = url; await g.decode();
+          const k = Math.min(1, 800 / Math.max(g.naturalWidth, g.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = g.naturalWidth * k; c.height = g.naturalHeight * k;
+          const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+          x.drawImage(g, 0, 0, c.width, c.height);
+          foto = c.toDataURL('image/jpeg', .7);
+          img.src = foto; img.hidden = false; v.hidden = true; jepret.textContent = 'Ulangi Foto';
+        } catch (e) { toast('Foto tidak bisa dibaca. Pilih file JPG atau PNG.', true) }
+        finally { URL.revokeObjectURL(url) }
+      };
       wadah.querySelector('[data-a=balik]').onclick = () => { mode = mode === 'user' ? 'environment' : 'user'; nyala().catch(e => toast(e.message, true)) };
-      try { await nyala() } catch (e) { toast('Kamera tidak dapat dibuka. Periksa izin browser.', true) }
+      nyala().catch(() => toast('Kamera tidak dapat dibuka. Periksa izin browser.', true));
       return () => foto;
     }
 
@@ -1032,7 +1052,7 @@
       const btn = el.querySelector(':scope > button');
       const ambil = await kameraFoto(el.querySelector('.kam'), depan);
       btn.onclick = () => sibuk(btn, async () => {
-        if (!ambil()) throw new Error('Ambil foto terlebih dahulu.');
+        if (!ambil()) throw new Error('Ambil atau upload foto terlebih dahulu.');
         if (!gps) await mintaGps();
         await kirim({ foto: ambil(), ...gps });
       });
