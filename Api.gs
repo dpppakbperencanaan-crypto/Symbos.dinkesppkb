@@ -194,7 +194,7 @@ function apiCheckin(req, user) {
     if (o.checkin_at) throw galat_('Warga ini sudah check-in.');
     const waktu = new Date();
     tulisKolom_(o.baris, 'checkin_at', [waktu, user.email, fotoId, bukti.lat, bukti.lng]);
-    log_(user.email, 'checkin', o.kode, '');
+    log_(user.email, 'checkin', o.kode, req.metode === 'KTP' ? 'KTP' : '');
     o.checkin_at = waktu.toISOString();
     o.checkin_foto = fotoId;
     return ringkas_(o);

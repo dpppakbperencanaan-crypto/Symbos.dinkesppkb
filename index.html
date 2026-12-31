@@ -1086,12 +1086,143 @@
         kotak.querySelector('.row').append(b);
       }
     }
+    /* ---------- Baca KTP (OCR di perangkat, foto tidak dikirim/disimpan) ---------- */
+    let mesinOcr = null;
+    function muatOcr() {
+      return mesinOcr ??= new Promise((ok, gagal) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload = ok; s.onerror = () => { s.remove(); gagal() };
+        document.head.append(s);
+      }).then(() => Tesseract.createWorker('ind'))
+        .catch(() => { mesinOcr = null; throw new Error('Pembaca KTP gagal dimuat. Periksa internet, atau ketik NIK.') });
+    }
+
+    /** Ambil NIK dan nama dari teks hasil OCR. */
+    function uraiKtp(teks) {
+      const baris = String(teks).split('\n').map(b => b.trim()).filter(Boolean);
+      // huruf yang sering tertukar dengan angka pada KTP
+      const ganti = { O: '0', o: '0', D: '0', Q: '0', I: '1', l: '1', i: '1', '|': '1', L: '1', Z: '2', z: '2', A: '4', S: '5', s: '5', G: '6', b: '6', T: '7', '?': '7', B: '8', g: '9', q: '9' };
+      let nik = '', posisi = -1;
+      for (let i = 0; i < baris.length && nik.length !== 16; i++) {
+        const sisa = baris[i].replace(/^.*?N[I1l|]K\b/i, '').replace(/[\s:;.\-]/g, '');
+        const angka = [...sisa].map(c => ganti[c] ?? c).join('').match(/\d{14,18}/);
+        if (angka && (sisa.match(/\d/g) || []).length >= 9) { nik = angka[0]; posisi = i }
+      }
+      const bersih = s => s.toUpperCase().replace(/[^A-Z .,']/g, ' ').replace(/\s+/g, ' ').replace(/^[ .,']+|[ .,']+$/g, '');
+      const label = baris.find(b => /^\W*Nama\b/i.test(b));
+      let nama = label ? bersih(label.replace(/^\W*Nama/i, '')) : '';
+      if (!nama && posisi >= 0) nama = bersih((baris[posisi + 1] || '').replace(/^.*:/, ''));
+      return { nik, nama };
+    }
+
+    /** Potong, perbesar, dan pertajam gambar. Kanal biru membuat latar biru KTP memudar. */
+    function olahKtp(sumber, sx, sy, sw, sh) {
+      const c = document.createElement('canvas');
+      c.width = 1600; c.height = Math.round(1600 * sh / sw);
+      const g = c.getContext('2d');
+      g.drawImage(sumber, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      const data = g.getImageData(0, 0, c.width, c.height), p = data.data;
+      for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.max(0, Math.min(255, (p[i + 2] - 128) * 1.5 + 128));
+      g.putImageData(data, 0, 0);
+      return c;
+    }
+
+    function tombolKtp(kotak, hasil) {
+      const deret = kotak.querySelector('.row');
+      deret.insertAdjacentHTML('beforeend', `<button type="button" class="btn biru" data-a="ktp"><i class="fa fa-id-card"></i> Pindai KTP</button>
+    <label class="btn garis" style="margin:0"><i class="fa fa-upload"></i> Unggah Foto/Scan KTP<input type="file" accept="image/*" data-a="fileKtp" hidden></label>`);
+      const area = document.createElement('div'); deret.after(area);
+
+      async function baca(gambar) {
+        matikanKamera();
+        const giliran = urutan, masihDipakai = () => giliran === urutan && hasil.isConnected;
+        area.innerHTML = '';
+        hasil.innerHTML = '<div class="card">Membaca KTP... (pertama kali agak lama)</div>';
+        try {
+          const mesin = await muatOcr();
+          const { data } = await mesin.recognize(gambar);
+          if (masihDipakai()) await panelKtp(hasil, uraiKtp(data.text));
+        } catch (e) { if (masihDipakai()) hasil.innerHTML = ''; toast(e.message || 'KTP tidak terbaca.', true) }
+      }
+
+      deret.querySelector('[data-a=fileKtp]').onchange = async e => {
+        const f = e.target.files[0]; e.target.value = '';
+        if (!f) return;
+        const img = new Image(), url = URL.createObjectURL(f);
+        img.src = url;
+        try { await img.decode() } catch (x) { return toast('Berkas harus berupa gambar (JPG/PNG), bukan PDF.', true) }
+        finally { URL.revokeObjectURL(url) }
+        baca(olahKtp(img, 0, 0, img.naturalWidth, img.naturalHeight));
+      };
+
+      deret.querySelector('[data-a=ktp]').onclick = async () => {
+        matikanKamera();
+        const giliran = urutan;
+        hasil.innerHTML = '';
+        // bingkai 84% lebar, rasio KTP 85,6 x 54 mm
+        area.innerHTML = `<p class="muted">Paskan KTP di dalam bingkai, cukup terang dan tidak memantul.</p>
+      <div style="position:relative;max-width:560px;overflow:hidden;border-radius:10px"><video autoplay playsinline muted style="max-width:none;margin:0"></video>
+      <div class="bingkai" style="position:absolute;left:8%;width:84%;top:50%;transform:translateY(-50%);aspect-ratio:1.586;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px #0007;pointer-events:none"></div></div>
+      <p><button type="button" class="btn biru"><i class="fa fa-camera"></i> Baca KTP</button></p>`;
+        const v = area.querySelector('video');
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+          if (giliran !== urutan) return s.getTracks().forEach(t => t.stop());
+          stream = s; v.srcObject = s;
+        } catch (e) { area.innerHTML = ''; return toast('Kamera tidak dapat dibuka. Periksa izin browser.', true) }
+        area.querySelector('button').onclick = () => {
+          const W = v.videoWidth, H = v.videoHeight;
+          if (!W) return toast('Kamera belum siap.', true);
+          let w = W * .84, h = w / 1.586;
+          if (h > H) { h = H; w = h * 1.586 }
+          baca(olahKtp(v, (W - w) / 2, (H - h) / 2, w, h));
+        };
+      };
+    }
+
+    /** Tampilkan hasil baca (bisa dikoreksi petugas), lalu cari di data undangan. */
+    async function panelKtp(hasil, ktp) {
+      hasil.innerHTML = `<div class="card"><h3>Hasil baca KTP</h3><p class="muted">Cocokkan dengan KTP asli. Perbaiki bila salah, lalu cari lagi.</p>
+      <form class="grid"><div><label>NIK</label><input name="nik" inputmode="numeric" value="${esc(ktp.nik)}"></div>
+      <div><label>Nama</label><input name="nama" value="${esc(ktp.nama)}"></div><div><label>&nbsp;</label><button class="btn">Cari lagi</button></div></form>
+      <div class="daftar"></div></div><div class="terpilih"></div>`;
+      const form = hasil.querySelector('form'), daftar = hasil.querySelector('.daftar'), pilihan = hasil.querySelector('.terpilih');
+      let minta = 0;
+      async function cari() {
+        const no = ++minta;
+        matikanKamera(); pilihan.innerHTML = ''; daftar.innerHTML = '<p>Mencari...</p>';
+        let r;
+        try { r = await api('cariKtp', { nik: form.nik.value, nama: form.nama.value }) }
+        catch (e) { daftar.innerHTML = `<p><b>${esc(e.message)}</b></p>`; return }
+        if (no !== minta || !daftar.isConnected) return;
+        if (r.tepat) {
+          daftar.innerHTML = '<p><span class="badge ok">NIK cocok</span></p>';
+          return tampilWarga(pilihan, r.tepat, 'checkin', 'KTP');
+        }
+        daftar.innerHTML = r.mirip.length ? '<p><b>NIK tidak cocok persis.</b> Pilih hanya jika sama dengan KTP:</p>'
+          : '<p><b>Tidak ditemukan.</b> Perbaiki NIK/nama, atau gunakan Tamu Khusus bila memang tidak terdaftar.</p>';
+        for (const d of r.mirip) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn garis';
+          b.style.cssText = 'display:block;width:100%;text-align:left;margin-top:8px';
+          b.innerHTML = `${esc(d.nama)} · ${esc(d.nik)}<br><span class="muted">${esc(d.desa)}, ${esc(d.kecamatan)} · ${esc(d.alasan)}</span>`;
+          b.onclick = () => tampilWarga(pilihan, d, 'checkin', 'KTP');
+          daftar.append(b);
+        }
+      }
+      form.onsubmit = e => { e.preventDefault(); sibuk(e.submitter, cari) };
+      if (ktp.nik || ktp.nama) await cari();
+      else daftar.innerHTML = '<p>KTP tidak terbaca. Ulangi foto, atau ketik NIK/nama di atas.</p>';
+    }
+
     function cariLalu(kotak, hasil, jenis) {
       kotakCari(kotak, (q, btn) => sibuk(btn, async () => {
         hasil.innerHTML = '<p>Memeriksa...</p>';
         try { const d = await api('lookup', { q }); if (hasil.isConnected) await tampilWarga(hasil, d, jenis) }
         catch (e) { hasil.innerHTML = ''; throw e }
       }));
+      if (jenis === 'checkin') tombolKtp(kotak, hasil);
     }
     function duaTab(judul, ket, a, b, sembunyikanAktif) {
       $('#isi').innerHTML = `<h2>${judul}</h2><p class="muted">${ket}</p><div class="tabs"><button class="btn" id="t1">${a[0]}</button><button class="btn garis" id="t2">${b[0]}</button></div>

@@ -138,7 +138,7 @@ function route_(req) {
     bantuan: apiBantuan, kandidat: apiKandidat, foto: apiFoto, tamuKhusus: apiTamuKhusus,
     impor: apiImpor, ekspor: apiEkspor,
     manfaatCek: apiManfaatCek, manfaatSimpan: apiManfaatSimpan, manfaatStats: apiManfaatStats,
-    daftarFilter: apiDaftarFilter,
+    daftarFilter: apiDaftarFilter, cariKtp: apiCariKtp,
     jenisDaftar: apiJenisDaftar, jenisSimpan: apiJenisSimpan, manfaatWarga: apiManfaatWarga,
     laporanInfo: apiLaporanInfo, laporanAtur: apiLaporanAtur, laporanTertunda: apiLaporanTertunda, laporanTulis: apiLaporanTulis, laporanData: apiLaporanData,
     gelombangDaftar: apiGelombangDaftar, gelombangSimpan: apiGelombangSimpan, gelombangBagi: apiGelombangBagi, gelombangPeserta: apiGelombangPeserta
