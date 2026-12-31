@@ -75,7 +75,7 @@ function apiLaporanTertunda(req, user) {
   if (!linkLaporan_()) throw galat_('Link Spreadsheet laporan belum diisi.');
   const ada = sudahDilaporkan_(sheetLaporan_());
   return daftarPenerimaan_()
-    .filter(function (p) { return !ada[p.kode + '|' + p.jenis]; })
+    .filter(function (p) { return !isNaN(p.at) && !ada[p.kode + '|' + p.jenis]; })
     .sort(function (a, b) { return a.at - b.at; })
     .slice(0, 50)
     .map(function (p) { return { kode: p.kode, jenis: p.jenis, nama: p.nama, nik: p.nik }; });
@@ -93,6 +93,7 @@ function apiLaporanTulis(req, user) {
   try {
     const p = daftarPenerimaan_().filter(function (x) { return x.kode === req.kode && x.jenis === req.jenis; })[0];
     if (!p) throw galat_('Penerimaan belum tercatat.');
+    if (isNaN(p.at)) throw galat_('Waktu penerimaan di sheet Undangan bukan tanggal. Jalankan cekTanggal.');
     const sh = sheetLaporan_();
     if (sudahDilaporkan_(sh)[p.kode + '|' + p.jenis]) return { sudah: true };
     const baris = sh.getLastRow() + 1;
@@ -116,12 +117,14 @@ function apiLaporanTulis(req, user) {
 /** Data untuk menu "Laporan Penerimaan" di aplikasi, sesuai wilayah petugas. */
 function apiLaporanData(req, user) {
   return daftarPenerimaan_().filter(function (p) {
-    const tgl = Utilities.formatDate(p.at, 'Asia/Jakarta', 'yyyy-MM-dd');
+    // sel waktu yang bukan tanggal: tetap tampil (Waktu "-"), kecuali saat disaring per tanggal
+    const tgl = isNaN(p.at) ? '' : Utilities.formatDate(p.at, 'Asia/Jakarta', 'yyyy-MM-dd');
+    if (!tgl && (req.dari || req.sampai)) return false;
     return dalamWilayah_(p, user, req.kecamatan) &&
       (!req.jenis || p.jenis === req.jenis) &&
       (!req.dari || tgl >= req.dari) && (!req.sampai || tgl <= req.sampai);
   }).sort(function (a, b) { return a.at - b.at; }).map(function (p) {
-    return { jenis: p.namaJenis, at: p.at.toISOString(), nama: p.nama, nik: p.nik,
+    return { jenis: p.namaJenis, at: isNaN(p.at) ? '' : p.at.toISOString(), nama: p.nama, nik: p.nik,
       desa: p.desa, kecamatan: p.kecamatan, oleh: p.oleh };
   });
 }

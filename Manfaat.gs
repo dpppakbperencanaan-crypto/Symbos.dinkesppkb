@@ -170,6 +170,10 @@ function apiManfaatCek(req, user) {
   const r = sh.getRange(cariBaris_(sh, d.kode), 1, 1, sh.getLastColumn()).getValues()[0];
   d.berhak = berhak_(r, k, jenis);
   const at = r[k[jenis + '_at']];
+  if (at && isNaN(new Date(at).getTime())) {
+    // jangan dianggap belum menerima, agar tidak diserahkan dua kali
+    throw galat_('Sheet Undangan baris ' + cariBaris_(sh, d.kode) + ', kolom ' + jenis + '_at berisi "' + at + '", bukan tanggal. Minta admin memperbaikinya.');
+  }
   d.diterimaAt = at ? new Date(at).toISOString() : '';
   return d;
 }
@@ -236,7 +240,7 @@ function apiDaftarFilter(req, user) {
     return Object.keys(ada).sort().map(function (k) { return ada[k]; });
   };
 
-  const milik = semuaUndangan_().filter(function (o) { return (o.nik || o.nama) && dalamWilayah_(o, user, ''); });
+  const milik = semuaUndangan_().filter(function (o) { return (o.nik || o.nama) && dalamWilayah_(o, user, ''); }).map(ringkas_);
   const diKecamatan = milik.filter(function (o) { return !req.kecamatan || kunci(o.kecamatan) === kunci(req.kecamatan); });
   const q = kunci(req.q);
   const cocok = diKecamatan.filter(function (o) {
@@ -257,4 +261,21 @@ function apiDaftarFilter(req, user) {
     kecamatan: unik(milik.map(function (o) { return o.kecamatan; })),
     kategori: unik(diKecamatan.map(function (o) { return o.kategori; }))
   };
+}
+
+/** Jalankan dari editor: daftar sel waktu (..._at) yang isinya bukan tanggal. Tidak mengubah data. */
+function cekTanggal() {
+  const rows = sheet_(SHEET.UND).getDataRange().getValues();
+  let n = 0;
+  rows[0].forEach(function (judul, j) {
+    if (!/_at$/.test(String(judul))) return;
+    for (let i = 1; i < rows.length; i++) {
+      const v = rows[i][j];
+      if (v && isNaN(new Date(v).getTime())) {
+        n++;
+        Logger.log('Baris ' + (i + 1) + ', kolom ' + judul + ': "' + v + '"');
+      }
+    }
+  });
+  Logger.log('Selesai. Sel bermasalah: ' + n);
 }
