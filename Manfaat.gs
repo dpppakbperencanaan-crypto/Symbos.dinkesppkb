@@ -1,6 +1,6 @@
 /**
  * Jenis bantuan dan penerima manfaat. Daftarnya diatur admin lewat menu "Jenis Bantuan".
- * Penerima: kolom kategori menyebut salah satu kata kunci, atau kolom <id>_hak diisi YA.
+ * Penerima: kolom kategori menyebut nama jenis atau salah satu kata kunci, atau kolom <id>_hak diisi YA.
  * Isi TIDAK pada kolom hak untuk mengecualikan seseorang.
  */
 const SHEET_JENIS = 'JenisBantuan';
@@ -146,7 +146,9 @@ function ya_(v) {
 function berhak_(r, k, jenis, info) {
   const hak = String(r[k[jenis + '_hak']]).trim().toUpperCase();
   if (hak === 'YA' || hak === 'TIDAK') return hak === 'YA';
-  const kata = (info || cariJenis_(jenis)).kata.split(',').map(function (s) {
+  const j = info || cariJenis_(jenis);
+  // nama jenis ikut menjadi kata kunci, jadi kategori yang sama persis otomatis cocok
+  const kata = [j.nama].concat(j.kata.split(',')).map(function (s) {
     return s.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }).filter(String);
   return kata.length > 0 && new RegExp('\\b(' + kata.join('|') + ')\\b', 'i').test(String(r[k.kategori]));
