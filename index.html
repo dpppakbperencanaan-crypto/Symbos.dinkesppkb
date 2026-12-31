@@ -1110,22 +1110,69 @@
         if (angka && (sisa.match(/\d/g) || []).length >= 9) { nik = angka[0]; posisi = i }
       }
       const bersih = s => s.toUpperCase().replace(/[^A-Z .,']/g, ' ').replace(/\s+/g, ' ').replace(/^[ .,']+|[ .,']+$/g, '');
-      const label = baris.find(b => /^\W*Nama\b/i.test(b));
-      let nama = label ? bersih(label.replace(/^\W*Nama/i, '')) : '';
+      const label = baris.find(b => /\bNa(m|rn)a\b/i.test(b));
+      let nama = label ? bersih(label.replace(/^.*?\bNa(m|rn)a\b/i, '')) : '';
       if (!nama && posisi >= 0) nama = bersih((baris[posisi + 1] || '').replace(/^.*:/, ''));
+      if (/^NAMA\b/.test(nama) && nama.length < 6) nama = '';
       return { nik, nama };
     }
 
-    /** Potong, perbesar, dan pertajam gambar. Kanal biru membuat latar biru KTP memudar. */
-    function olahKtp(sumber, sx, sy, sw, sh) {
+    /** Potong gambar dan samakan ukurannya. */
+    function potong(sumber, sx, sy, sw, sh) {
       const c = document.createElement('canvas');
       c.width = 1600; c.height = Math.round(1600 * sh / sw);
-      const g = c.getContext('2d');
-      g.drawImage(sumber, sx, sy, sw, sh, 0, 0, c.width, c.height);
-      const data = g.getImageData(0, 0, c.width, c.height), p = data.data;
-      for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.max(0, Math.min(255, (p[i + 2] - 128) * 1.5 + 128));
+      c.getContext('2d').drawImage(sumber, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      return c;
+    }
+
+    /** Hitam-putih adaptif: tiap titik dibandingkan dengan sekitarnya, tahan bayangan dan cahaya tidak rata. */
+    function hitamPutih(asal) {
+      const w = asal.width, h = asal.height, c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.drawImage(asal, 0, 0);
+      const data = g.getImageData(0, 0, w, h), p = data.data;
+      const abu = new Uint8Array(w * h), jumlah = new Float64Array((w + 1) * (h + 1));
+      for (let y = 0; y < h; y++) {
+        let baris = 0;
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          abu[i] = (p[i * 4 + 1] + p[i * 4 + 2]) / 2;
+          baris += abu[i];
+          jumlah[(y + 1) * (w + 1) + x + 1] = jumlah[y * (w + 1) + x + 1] + baris;
+        }
+      }
+      const r = 24;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const x1 = Math.max(0, x - r), x2 = Math.min(w, x + r + 1), y1 = Math.max(0, y - r), y2 = Math.min(h, y + r + 1);
+        const rata = (jumlah[y2 * (w + 1) + x2] - jumlah[y1 * (w + 1) + x2] - jumlah[y2 * (w + 1) + x1] + jumlah[y1 * (w + 1) + x1]) / ((x2 - x1) * (y2 - y1));
+        const i = y * w + x, v = abu[i] < rata * .85 ? 0 : 255;
+        p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = v;
+      }
       g.putImageData(data, 0, 0);
       return c;
+    }
+
+    /** Coba beberapa cara baca sampai NIK 16 digit dan nama didapat. */
+    async function bacaKtp(mesin, gambar) {
+      const ktp = { nik: '', nama: '', teks: '' };
+      const lengkap = () => ktp.nik.length === 16 && ktp.nama;
+      const coba = async (kanvas, psm, huruf = '') => {
+        await mesin.setParameters({ tessedit_pageseg_mode: psm, tessedit_char_whitelist: huruf });
+        const { data } = await mesin.recognize(kanvas);
+        const u = uraiKtp(data.text);
+        ktp.teks += data.text + '\n';
+        if (u.nik.length === 16 ? ktp.nik.length !== 16 : u.nik.length > ktp.nik.length) ktp.nik = u.nik;
+        ktp.nama ||= u.nama;
+      };
+      const tajam = hitamPutih(gambar);
+      await coba(tajam, '3');
+      if (!lengkap()) await coba(gambar, '3');
+      if (!lengkap()) await coba(tajam, '11');
+      if (ktp.nik.length !== 16) { // khusus baris NIK, hanya angka
+        const s = potong(gambar, 0, gambar.height * .13, gambar.width * .78, gambar.height * .18);
+        await coba(hitamPutih(s), '6', '0123456789NIK:');
+      }
+      return ktp;
     }
 
     function tombolKtp(kotak, hasil) {
@@ -1141,8 +1188,9 @@
         hasil.innerHTML = '<div class="card">Membaca KTP... (pertama kali agak lama)</div>';
         try {
           const mesin = await muatOcr();
-          const { data } = await mesin.recognize(gambar);
-          if (masihDipakai()) await panelKtp(hasil, uraiKtp(data.text));
+          const ktp = await bacaKtp(mesin, gambar);
+          ktp.gambar = gambar.toDataURL('image/jpeg', .7);
+          if (masihDipakai()) await panelKtp(hasil, ktp);
         } catch (e) { if (masihDipakai()) hasil.innerHTML = ''; toast(e.message || 'KTP tidak terbaca.', true) }
       }
 
@@ -1153,7 +1201,7 @@
         img.src = url;
         try { await img.decode() } catch (x) { return toast('Berkas harus berupa gambar (JPG/PNG), bukan PDF.', true) }
         finally { URL.revokeObjectURL(url) }
-        baca(olahKtp(img, 0, 0, img.naturalWidth, img.naturalHeight));
+        baca(potong(img, 0, 0, img.naturalWidth, img.naturalHeight));
       };
 
       deret.querySelector('[data-a=ktp]').onclick = async () => {
@@ -1176,7 +1224,7 @@
           if (!W) return toast('Kamera belum siap.', true);
           let w = W * .84, h = w / 1.586;
           if (h > H) { h = H; w = h * 1.586 }
-          baca(olahKtp(v, (W - w) / 2, (H - h) / 2, w, h));
+          baca(potong(v, (W - w) / 2, (H - h) / 2, w, h));
         };
       };
     }
@@ -1186,7 +1234,9 @@
       hasil.innerHTML = `<div class="card"><h3>Hasil baca KTP</h3><p class="muted">Cocokkan dengan KTP asli. Perbaiki bila salah, lalu cari lagi.</p>
       <form class="grid"><div><label>NIK</label><input name="nik" inputmode="numeric" value="${esc(ktp.nik)}"></div>
       <div><label>Nama</label><input name="nama" value="${esc(ktp.nama)}"></div><div><label>&nbsp;</label><button class="btn">Cari lagi</button></div></form>
-      <div class="daftar"></div></div><div class="terpilih"></div>`;
+      <div class="daftar"></div>
+      <details style="margin-top:12px"><summary>Lihat gambar yang dibaca</summary><img src="${ktp.gambar}" alt="Gambar KTP" style="width:100%;max-width:560px;margin-top:8px">
+      <pre style="white-space:pre-wrap;font-size:12px">${esc(ktp.teks.trim() || '(tidak ada teks terbaca)')}</pre></details></div><div class="terpilih"></div>`;
       const form = hasil.querySelector('form'), daftar = hasil.querySelector('.daftar'), pilihan = hasil.querySelector('.terpilih');
       let minta = 0;
       async function cari() {
